@@ -12,7 +12,7 @@ const titles = {
 const messages = {
   checking: 'Waiting for PulseWatch to respond.',
   connected: 'MongoDB responded to the latest ping.',
-  unconfigured: 'Set MONGODB_URI in server/.env and restart the server to enable MongoDB.',
+  unconfigured: 'Set MONGODB_URI and SESSION_SECRET in server/.env and restart the server.',
   unavailable: 'The API responded, but the MongoDB check failed.',
   offline: 'Check that the Express server is running, then try again.',
 }
@@ -30,8 +30,8 @@ async function checkConnection(signal) {
   return 'offline'
 }
 
-// # Ignore responses from a previous check after unmounting
-export function ConnectionCheck() {
+// # Share the real service check with the sign-in page and the diagnostics view
+export function useHealth() {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState(null)
 
@@ -53,9 +53,14 @@ export function ConnectionCheck() {
   }
 
   const status = result?.status ?? 'checking'
+  return { status, result, retry }
+}
 
+export function ConnectionCheck() {
+  const { status, result, retry } = useHealth()
   return (
-    <section>
+    <main className="settings health">
+      <title>Service health · PulseWatch</title>
       <div role="status">
         <h1 className={status}>{titles[status]}</h1>
         <p>{messages[status]}</p>
@@ -72,9 +77,9 @@ export function ConnectionCheck() {
           <dd>{result?.time ?? 'In progress'}</dd>
         </div>
       </dl>
-      <button type="button" disabled={!result} onClick={retry}>
+      <button className="primary" type="button" disabled={!result} onClick={retry}>
         {status === 'checking' ? 'Checking…' : 'Check again'}
       </button>
-    </section>
+    </main>
   )
 }

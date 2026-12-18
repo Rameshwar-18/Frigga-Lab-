@@ -1,14 +1,110 @@
+import { useEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { AccountPage } from '../features/auth/AccountPage.jsx'
+import { AuthPage } from '../features/auth/AuthPage.jsx'
+import { authRequest, errorMessage } from '../features/auth/api.js'
 import { ConnectionCheck } from '../features/health/ConnectionCheck.jsx'
+import { Brand } from '../features/health/ServicePanel.jsx'
 
-// # Application shell and connection overview
+// # Restore the server session before rendering private routes
 export function App() {
+  const [user, setUser] = useState(undefined)
+  const [problem, setProblem] = useState('')
+
+  useEffect(() => {
+    let active = true
+    authRequest('me')
+      .then((account) => {
+        if (active) setUser(account)
+      })
+      .catch((error) => {
+        if (!active) return
+        if (!['SIGN_IN_REQUIRED', 'AUTH_UNAVAILABLE'].includes(error.code))
+          setProblem(errorMessage(error))
+        setUser(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  // # Other tabs can invalidate this session by logging out or changing passwords
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    async function recheck() {
+      try {
+        const account = await authRequest('me')
+        if (active) setUser(account)
+      } catch (error) {
+        if (active && error.code === 'SIGN_IN_REQUIRED') setUser(null)
+      }
+    }
+    window.addEventListener('focus', recheck)
+    return () => {
+      active = false
+      window.removeEventListener('focus', recheck)
+    }
+  }, [user])
+
+  if (user === undefined)
+    return (
+      <div className="loading" role="status">
+        Loading PulseWatch…
+      </div>
+    )
+  const home = user ? '/account' : '/login'
+  function publicPage(register) {
+    if (user) return <Navigate to="/account" replace />
+    if (problem)
+      return (
+        <main className="settings">
+          <p role="alert">{problem}</p>
+          <button className="primary" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+          <Link to="/health">Service health</Link>
+        </main>
+      )
+    return <AuthPage key={String(register)} register={register} onUser={setUser} />
+  }
   return (
-    <main>
+    <Routes>
+      <Route path="/login" element={publicPage(false)} />
+      <Route path="/register" element={publicPage(true)} />
+      <Route
+        path="/account"
+        element={
+          user ? (
+            <Shell destination="/health" label="Service health">
+              <AccountPage key={user.id} user={user} onUser={setUser} />
+            </Shell>
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
+        path="/health"
+        element={
+          <Shell destination={home} label={user ? 'My account' : 'Sign in'}>
+            <ConnectionCheck />
+          </Shell>
+        }
+      />
+      <Route path="*" element={<Navigate to={home} replace />} />
+    </Routes>
+  )
+}
+
+function Shell({ children, destination, label }) {
+  return (
+    <>
       <header>
-        <img src="/pulse.svg" width="36" height="36" alt="" />
-        PulseWatch
+        <Brand />
+        <Link to={destination}>{label}</Link>
       </header>
-      <ConnectionCheck />
-    </main>
+      {children}
+    </>
   )
 }

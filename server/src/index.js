@@ -2,13 +2,23 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from './app.js'
 import { readConfig } from './config/env.js'
 import { connectDatabase } from './config/database.js'
+import { createAccounts } from './modules/auth/accounts.js'
 
 // # Connect before serving requests when MongoDB is configured
-const { PORT, MONGODB_URI } = readConfig(process.env)
+const { PORT, MONGODB_URI, SESSION_SECRET, NODE_ENV, TRUST_PROXY } = readConfig(process.env)
 const database = MONGODB_URI ? await connectDatabase(MONGODB_URI) : undefined
 console.log(database ? 'MongoDB connected.' : 'MongoDB not configured. API-only mode.')
 const clientDir = fileURLToPath(new URL('../../client/dist/', import.meta.url))
-const app = createApp({ clientDir, database })
+// # The database-free preview exposes service health, but cannot sign users in
+const accounts = database ? await createAccounts(database) : undefined
+const app = createApp({
+  clientDir,
+  database,
+  accounts,
+  secret: SESSION_SECRET,
+  secure: NODE_ENV === 'production',
+  trustProxy: TRUST_PROXY === '1',
+})
 
 const server = app.listen(PORT, (error) => {
   if (error) throw error
