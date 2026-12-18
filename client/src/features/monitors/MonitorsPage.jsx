@@ -3,71 +3,69 @@ import { Link } from 'react-router-dom'
 import {
   Activity,
   Archive,
-  ChevronRight,
-  CircleCheck,
+  ArrowRight,
+  CalendarDays,
+  Check,
   Clock3,
+  Database,
   Globe2,
+  Info,
   Pause,
   Pencil,
   Play,
   Plus,
   RefreshCw,
   Search,
+  X,
 } from 'lucide-react'
-import { Brand } from '../health/ServicePanel.jsx'
 import { useMonitors } from './useMonitors.js'
 import { MonitorDialog } from './MonitorDialog.jsx'
+import { Overview } from './Overview.jsx'
 import './monitors.css'
 
-// # Keep the account and health pages reachable while the monitor list loads
-export function MonitorsPage({ user, onUser }) {
+const fullDate = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+})
+const shortDate = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
+// # Both pages read the same API and share the monitor actions
+export function MonitorsPage({ overview = false, onUser }) {
   const model = useMonitors(onUser)
+  const title = overview ? 'Dashboard' : 'Monitors'
   return (
-    <>
-      <title>Monitors · PulseWatch</title>
-      <div className="monitor-bar">
-        <header>
-          <Brand />
-          <nav aria-label="Workspace">
-            <Link to="/health">
-              <Activity size={17} />
-              Service health
-            </Link>
-            <Link to="/account" aria-label="Account settings" title="Account settings">
-              <span className="avatar">{Array.from(user.name)[0].toUpperCase()}</span>
-              <span className="account-name">{user.name}</span>
-              <ChevronRight size={16} />
-            </Link>
-          </nav>
-        </header>
-      </div>
-      <main className="monitors">
-        {model.data ? (
-          <Workspace model={model} />
-        ) : (
-          <>
-            <h1>Monitors</h1>
-            {model.problem ? (
-              <div className="list-message">
-                <p role="alert">{model.problem}</p>
-                <button onClick={model.reload}>
-                  <RefreshCw size={16} /> Try again
-                </button>
-              </div>
-            ) : (
-              <p className="list-message" role="status">
-                Loading monitors…
-              </p>
-            )}
-          </>
-        )}
-      </main>
-    </>
+    <main className="monitors">
+      <title>{title + ' · PulseWatch'}</title>
+      {model.data ? (
+        <MonitorWorkspace model={model} overview={overview} title={title} />
+      ) : (
+        <>
+          <h1>{title}</h1>
+          {model.problem ? (
+            <div className="list-message">
+              <p role="alert">{model.problem}</p>
+              <button onClick={model.reload}>
+                <RefreshCw size={16} /> Try again
+              </button>
+            </div>
+          ) : (
+            <p className="list-message" role="status">
+              Loading monitors…
+            </p>
+          )}
+        </>
+      )}
+    </main>
   )
 }
 
-// # Filter locally. The API already limits this list to the current account.
-function Workspace({ model }) {
+function MonitorWorkspace({ model, overview, title }) {
   const {
     data: { targets, monitors },
     save,
@@ -83,20 +81,25 @@ function Workspace({ model }) {
   const available = targets.filter((target) => !monitors.some((m) => m.targetId === target.id))
   const enabled = monitors.filter((m) => m.enabled).length
   const counts = { All: monitors.length, Enabled: enabled, Paused: monitors.length - enabled }
-  const rows = monitors.filter((m) => {
-    const matches = filter === 'All' || (filter === 'Enabled') === m.enabled
-    const text = [m.name, labels.get(m.targetId)].join(' ').toLowerCase()
-    return matches && text.includes(search.trim().toLowerCase())
-  })
+  const query = search.trim().toLowerCase()
+  const rows = overview
+    ? monitors.slice(0, 5)
+    : monitors.filter((m) => {
+        const matches = filter === 'All' || (filter === 'Enabled') === m.enabled
+        return matches && [m.name, labels.get(m.targetId)].join(' ').toLowerCase().includes(query)
+      })
 
-  function resetFilters() {
-    setFilter('All')
-    setSearch('')
-  }
-  function show(action, monitor) {
+  function changeFilters(nextFilter, nextSearch) {
     setFeedback(null)
-    setDialog(action ? { action, monitor } : null)
+    setFilter(nextFilter)
+    setSearch(nextSearch)
   }
+
+  function show(action, monitor, target) {
+    setFeedback(null)
+    setDialog(action ? { action, monitor, target } : null)
+  }
+
   async function submit(fields) {
     const messages = {
       add: 'Monitor created.',
@@ -104,66 +107,93 @@ function Workspace({ model }) {
       archive: 'Monitor archived.',
     }
     if (await save(dialog.monitor, fields, messages[dialog.action])) {
-      if (dialog.action === 'add') resetFilters()
+      if (dialog.action === 'add') {
+        setSearch('')
+        setFilter('All')
+      }
       setDialog(null)
     }
   }
+
   function toggle(monitor) {
     const message = monitor.enabled ? 'Monitor paused.' : 'Monitor resumed.'
     return save(monitor, { enabled: !monitor.enabled }, message)
   }
-  const addButton = (
-    <button className="primary" disabled={busy} onClick={() => show('add')}>
-      <Plus size={19} />
-      Add monitor
-    </button>
-  )
 
   return (
     <>
       <div className="monitor-heading">
-        <h1>Monitors</h1>
-        {monitors.length > 0 && available.length > 0 && addButton}
-      </div>
-      {!dialog && feedback && (
-        <p
-          role={feedback.error ? 'alert' : 'status'}
-          className={feedback.error ? 'error' : 'success'}
-        >
-          {feedback.message}
-        </p>
-      )}
-      {monitors.length === 0 ? (
-        <section className="first-monitor">
-          <div>
-            <h2>{targets.length ? 'Add your first monitor' : 'No endpoints configured'}</h2>
+        <div>
+          <h1>{title}</h1>
+          {overview ? (
             <p>
-              {targets.length
-                ? 'Choose an endpoint, give it a name and set how often PulseWatch should check it.'
-                : 'Ask the server operator to configure an approved endpoint before adding a monitor.'}
+              <CalendarDays size={15} />
+              {fullDate.format(new Date())}
             </p>
-            {targets.length > 0 && addButton}
-          </div>
-          <SignalArt />
-        </section>
+          ) : (
+            <p>Manage your endpoints and check intervals.</p>
+          )}
+        </div>
+        <div className="heading-actions">
+          <button
+            className="icon-action refresh"
+            title="Refresh"
+            aria-label={overview ? 'Refresh dashboard' : 'Refresh monitors'}
+            disabled={busy}
+            onClick={() => {
+              setFeedback(null)
+              reload()
+            }}
+          >
+            <RefreshCw size={17} />
+          </button>
+          {available.length > 0 && (
+            <button className="primary" disabled={busy} onClick={() => show('add')}>
+              <Plus size={18} />
+              Add monitor
+            </button>
+          )}
+        </div>
+      </div>
+
+      {overview && <Overview counts={counts} />}
+      {!dialog && feedback && (
+        <div
+          role={feedback.error ? 'alert' : 'status'}
+          className={'monitor-feedback' + (feedback.error ? ' failed' : '')}
+        >
+          {feedback.error ? <Info size={17} /> : <Check size={17} />}
+          {feedback.message}
+          <button aria-label="Dismiss" onClick={() => setFeedback(null)}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {monitors.length === 0 ? (
+        <EndpointList available={available} show={show} />
       ) : (
-        <>
-          <div className="monitor-tools">
-            <div role="group" aria-label="Filter monitors">
-              {Object.entries(counts).map(([name, count]) => (
-                <button
-                  key={name}
-                  aria-pressed={filter === name}
-                  onClick={() => {
-                    setFeedback(null)
-                    setFilter(name)
-                  }}
-                >
-                  {name} <span>{count}</span>
-                </button>
-              ))}
+        <section className="monitor-panel">
+          {overview ? (
+            <div className="panel-heading">
+              <h2>{monitors.length > 5 ? 'Recent monitors' : 'Your monitors'}</h2>
+              <Link to="/monitors">
+                View all <ArrowRight size={16} />
+              </Link>
             </div>
-            <div className="monitor-search">
+          ) : (
+            <div className="monitor-tools">
+              <div role="group" aria-label="Filter monitors">
+                {Object.entries(counts).map(([name, count]) => (
+                  <button
+                    key={name}
+                    aria-pressed={filter === name}
+                    onClick={() => changeFilters(name, search)}
+                  >
+                    {name} <span>{count}</span>
+                  </button>
+                ))}
+              </div>
               <div className="input-wrap">
                 <Search size={17} />
                 <input
@@ -171,56 +201,53 @@ function Workspace({ model }) {
                   type="search"
                   value={search}
                   placeholder="Search monitors"
-                  onChange={(event) => {
-                    setFeedback(null)
-                    setSearch(event.target.value)
-                  }}
+                  onChange={(event) => changeFilters(filter, event.target.value)}
                 />
               </div>
-              <button
-                className="icon-action"
-                title="Refresh monitors"
-                aria-label="Refresh monitors"
-                disabled={busy}
-                onClick={() => {
-                  setFeedback(null)
-                  reload()
-                }}
-              >
-                <RefreshCw size={17} />
-              </button>
             </div>
-          </div>
+          )}
           {rows.length ? (
-            <ul className="monitor-list" aria-label="Your monitors">
-              {rows.map((monitor) => (
-                <MonitorRow
-                  key={monitor.id}
-                  monitor={monitor}
-                  label={labels.get(monitor.targetId)}
-                  busy={busy}
-                  show={show}
-                  toggle={toggle}
-                />
-              ))}
-            </ul>
+            <table className="monitor-table" aria-label="Your monitors">
+              <thead>
+                <tr>
+                  <th>Monitor</th>
+                  <th>Status</th>
+                  <th>Interval</th>
+                  <th className="created">Added</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((monitor) => (
+                  <MonitorRow
+                    key={monitor.id}
+                    monitor={monitor}
+                    label={labels.get(monitor.targetId)}
+                    busy={busy}
+                    show={show}
+                    toggle={toggle}
+                  />
+                ))}
+              </tbody>
+            </table>
           ) : (
             <div className="list-message">
               <p>No monitors match these filters.</p>
-              <button onClick={resetFilters}>Clear filters</button>
+              <button onClick={() => changeFilters('All', '')}>Clear filters</button>
             </div>
           )}
-          {targets.length > 0 && !available.length && (
+          {!overview && targets.length > 0 && !available.length && (
             <p className="catalog-note">
-              <CircleCheck size={16} />
+              <Check size={16} />
               All available endpoints have a monitor.
             </p>
           )}
-        </>
+        </section>
       )}
-      {targets.length > 0 && (
+      {monitors.some((m) => m.status === 'pending') && (
         <p className="schedule-note">
-          Scheduled checks are coming next. Enabled monitors stay pending until their first result.
+          <Info size={15} />
+          Scheduled checks are not running yet. Pending monitors have no results.
         </p>
       )}
       {dialog && (
@@ -238,94 +265,111 @@ function Workspace({ model }) {
   )
 }
 
-// # Show configured state only. No inferred uptime or simulated check results.
-function MonitorRow({ monitor, label, busy, show, toggle }) {
-  const { name, enabled, intervalSec, status } = monitor
-  const action = enabled ? 'Pause' : 'Resume'
-  const ToggleIcon = enabled ? Pause : Play
+// # Only local development endpoints have known types. Other approved endpoints use a globe.
+function EndpointIcon({ id }) {
+  const Icon = id === 'local-api' ? Activity : id === 'local-database' ? Database : Globe2
   return (
-    <li>
-      <div className="monitor-name">
-        <span>
-          <Globe2 size={23} />
-        </span>
-        <div>
-          <strong>{name}</strong>
-          <p>{label ?? 'Endpoint unavailable'}</p>
-        </div>
-      </div>
-      <span className="interval">
-        <Clock3 size={16} />
-        Every {intervalSec === 60 ? 'minute' : '5 minutes'}
-      </span>
-      <span className={`monitor-status ${status}`}>{status}</span>
-      <div className="monitor-actions">
-        <button
-          disabled={busy || (!enabled && !label)}
-          onClick={() => toggle(monitor)}
-          aria-label={action + ' ' + name}
-        >
-          <ToggleIcon size={15} />
-          {action}
-        </button>
-        <button
-          className="icon-action"
-          disabled={busy}
-          title="Edit monitor"
-          aria-label={'Edit ' + name}
-          onClick={() => show('edit', monitor)}
-        >
-          <Pencil size={17} />
-        </button>
-        <button
-          className="icon-action archive"
-          disabled={busy}
-          title="Archive monitor"
-          aria-label={'Archive ' + name}
-          onClick={() => show('archive', monitor)}
-        >
-          <Archive size={17} />
-        </button>
-      </div>
-    </li>
+    <span className={'endpoint-icon' + (id === 'local-database' ? ' storage' : '')}>
+      <Icon size={20} />
+    </span>
   )
 }
 
-// # A decorative signal echoes the sign-in page, separate from measured data
-function SignalArt() {
+// # Start with real endpoint choices even when this account has no monitor history
+function EndpointList({ available, show }) {
+  if (!available.length)
+    return (
+      <section className="monitor-panel list-message">
+        <h2>No endpoints configured</h2>
+        <p>Ask the server operator to configure an approved endpoint.</p>
+      </section>
+    )
   return (
-    <svg className="monitor-art" viewBox="0 0 480 320" aria-hidden="true" fill="none">
-      <defs>
-        <radialGradient id="signal-glow">
-          <stop stopColor="#adff92" stopOpacity=".35" />
-          <stop offset="1" stopColor="#83ffbd" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="248" cy="160" r="185" fill="url(#signal-glow)" />
-      {Array.from({ length: 22 }, (_, i) => (
-        <ellipse
-          key={i}
-          cx="248"
-          cy="160"
-          rx={64 + i * 5.8}
-          ry={64 + i * 1.75}
-          transform={`rotate(${i * 6 - 90} 248 160)`}
-          stroke="#90f6be"
-          strokeOpacity={0.55 - i * 0.016}
-        />
-      ))}
-      <path
-        d="M10 160H187L202 136L223 192L244 97L268 214L288 143L300 160H480"
-        stroke="#c6ff91"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      {[122, 374].map((cx) => (
-        <g key={cx}>
-          <circle cx={cx} cy="160" r="14" stroke="#c6ff91" strokeOpacity=".6" />
-          <circle cx={cx} cy="160" r="6" fill="#c6ff91" />
-        </g>
-      ))}
-    </svg>
+    <section className="monitor-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Available endpoints</h2>
+          <p>Choose an endpoint to set up your first monitor.</p>
+        </div>
+      </div>
+      <ul className="endpoints">
+        {available.map((target) => (
+          <li key={target.id}>
+            <EndpointIcon id={target.id} />
+            <strong>{target.label}</strong>
+            <button
+              onClick={() => show('add', null, target)}
+              aria-label={'Monitor ' + target.label}
+            >
+              <Plus size={16} />
+              Monitor
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+// # Render only saved data. Pausing a monitor does not indicate an outage.
+function MonitorRow({ monitor, label, busy, show, toggle }) {
+  const { name, enabled, intervalSec, status, createdAt, targetId } = monitor
+  const action = enabled ? 'Pause' : 'Resume'
+  const ToggleIcon = enabled ? Pause : Play
+  return (
+    <tr>
+      <th scope="row">
+        <div className="monitor-name">
+          <EndpointIcon id={targetId} />
+          <div>
+            <strong>{name}</strong>
+            <p>{label ?? 'Endpoint unavailable'}</p>
+          </div>
+        </div>
+      </th>
+      <td>
+        <span className={`monitor-status ${status}`}>{status}</span>
+      </td>
+      <td>
+        <span className="interval">
+          <Clock3 size={15} />
+          {intervalSec === 60 ? '1 min' : '5 min'}
+        </span>
+      </td>
+      <td className="created">
+        <time dateTime={createdAt}>{shortDate.format(new Date(createdAt))}</time>
+      </td>
+      <td>
+        <div className="monitor-actions">
+          <button
+            className="icon-action"
+            title={action + ' monitor'}
+            disabled={busy || (!enabled && !label)}
+            onClick={() => toggle(monitor)}
+            aria-label={action + ' ' + name}
+          >
+            <ToggleIcon size={16} />
+          </button>
+          <button
+            className="icon-action"
+            disabled={busy}
+            title="Edit monitor"
+            aria-label={'Edit ' + name}
+            onClick={() => show('edit', monitor)}
+          >
+            <Pencil size={16} />
+          </button>
+          <button
+            className="icon-action archive"
+            disabled={busy}
+            title="Archive monitor"
+            aria-label={'Archive ' + name}
+            onClick={() => show('archive', monitor)}
+          >
+            <Archive size={16} />
+          </button>
+        </div>
+      </td>
+    </tr>
   )
 }

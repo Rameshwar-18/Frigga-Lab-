@@ -1,0 +1,222 @@
+/* # The navigation stays in place while the right pane scrolls */
+.workspace {
+  --rail-width: clamp(14rem, 18.5vw, 16rem);
+  --ink: #152b29;
+  --muted: #60716f;
+  --border: #dde6e3;
+  --accent: #097254;
+  --panel-shadow: 0 2px 4px #0a302b04, 0 5px 16px #0a302b03;
+  --rail: #0a302a;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  color: var(--ink);
+  background: #f5f8f7;
+}
+.workspace :where(button, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+.workspace a:hover {
+  text-decoration: none;
+}
+.workspace-body {
+  min-width: 0;
+  width: min(100%, 82rem);
+  margin: 0 auto;
+  padding: clamp(1.8rem, 3.2vw, 3.3rem) clamp(1.6rem, 3.5vw, 4rem) 4rem;
+}
+.workspace-body .settings {
+  width: min(100%, 35rem);
+  margin: 0 auto;
+  box-shadow: var(--panel-shadow);
+}
+.desktop-nav {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: auto;
+  background: var(--rail);
+}
+.sidebar,
+.mobile-bar {
+  background: radial-gradient(ellipse at 0 100%, #10483c, transparent 52%), var(--rail);
+  color: #e1ede8;
+}
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 2rem 1.15rem 1.25rem;
+}
+.sidebar-top,
+.sidebar a,
+.sidebar button,
+.wordmark,
+.mobile-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.wordmark {
+  color: #fff;
+  font-size: 1.32rem;
+  letter-spacing: -0.052em;
+  font-weight: 800;
+  gap: 0.62rem;
+}
+.wordmark > span {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  background: #b6f2c6;
+  color: #0e4439;
+  border-radius: 11px;
+}
+.sidebar-top {
+  padding-inline: 0.4rem;
+  justify-content: space-between;
+}
+.sidebar nav {
+  margin-top: 3rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.sidebar nav p {
+  color: #91b2a8;
+  font-size: 0.68rem;
+  font-weight: 760;
+  text-transform: uppercase;
+  letter-spacing: 0.135em;
+  margin: 0 0.9rem 0.6rem;
+}
+.sidebar nav a,
+.sidebar-bottom button {
+  min-height: 46px;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  color: #c6d9d3;
+  font-weight: 610;
+  font-size: 0.91rem;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.sidebar nav a:hover,
+.sidebar-bottom button:hover {
+  background: #ffffff0c;
+  color: white;
+}
+.sidebar nav a[aria-current='page'] {
+  background: #c0f5d2;
+  color: #103b32;
+  font-weight: 770;
+}
+.sidebar-space {
+  position: relative;
+  min-height: 2rem;
+  flex: 1;
+  margin: 0 -1.15rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sidebar-space svg {
+  width: 100%;
+  color: #9bf7c0;
+  opacity: 0.2;
+  position: absolute;
+  bottom: 4%;
+  mask-image: linear-gradient(transparent, black 25%, black 75%, transparent);
+}
+.sidebar-bottom button {
+  width: 100%;
+}
+.sidebar-bottom [role='alert'] {
+  color: #ffd3cd;
+  font-size: 0.875rem;
+}
+.workspace-account {
+  border-top: 1px solid #ffffff21;
+  margin-top: 1rem;
+  padding: 1.3rem 0.25rem 0.25rem;
+  color: white;
+}
+.workspace-account .avatar {
+  width: 37px;
+  height: 37px;
+  font-size: 0.82rem;
+  background: #d6ead6;
+}
+.workspace-account span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.workspace-account strong,
+.workspace-account small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workspace-account strong {
+  font-size: 0.89rem;
+}
+.workspace-account small {
+  font-size: 0.735rem;
+  color: #b2cbc2;
+  font-weight: 500;
+}
+.workspace-account svg {
+  color: #b2cbc2;
+  flex: none;
+}
+.workspace-account:hover strong {
+  color: #c0f5d2;
+}
+
+/* # Smaller screens use the same navigation inside a modal drawer */
+.mobile-bar {
+  display: none;
+}
+.nav-drawer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--rail);
+  width: min(88%, 19rem);
+  max-height: 100dvh;
+  height: 100dvh;
+}
+.nav-drawer::backdrop {
+  background: #042a2470;
+  backdrop-filter: blur(3px);
+}
+.mobile-bar button,
+.sidebar-top button {
+  width: 44px;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .workspace {
+    display: block;
+  }
+  .desktop-nav {
+    display: none;
+  }
+  .mobile-bar {
+    padding: 0.6rem 4.5%;
+    display: flex;
+    justify-content: space-between;
+  }
+  .mobile-bar .wordmark {
+    font-size: 1.17rem;
+  }
+  .mobile-bar .wordmark span {
+    width: 31px;
+    height: 31px;
+    border-radius: 9px;
+  }
+  .workspace-body {
+    padding: 1.6rem 4.5% 2.5rem;
+  }
+}

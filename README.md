@@ -38,7 +38,7 @@ The server uses a shared Mongoose connection to the `pulsewatch` database. A bla
 
 ## Try the account workflow
 
-1. Register with a display name, an email address and a passphrase of 15–128 characters. Refresh the [Monitors](http://localhost:5173/monitors) page to check that you stay signed in. Select your avatar to open account settings.
+1. Register with a display name, an email address and a passphrase of 15–128 characters. Refresh the [Dashboard](http://localhost:5173/dashboard) to check that you stay signed in. Open **Account settings** from the sidebar or the mobile navigation menu.
 2. Save a new display name. Sign in to the same account in a private window and check the updated name.
 3. In the first window, select **Password**, enter your current password and a new passphrase, then save. Refresh the private window. It should return to sign-in.
 4. Sign out of the first window and revisit [Account settings](http://localhost:5173/account). Confirm that the old password fails and the new one works.
@@ -78,6 +78,12 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 
 Stop the development servers before running the built app on the same port. Run `npm run build` before `npm start` and after changing the client.
 
+## Dashboard
+
+After sign-in, the [Dashboard](http://localhost:5173/dashboard) shows counts for all your monitors, how many are enabled or paused, and the five newest records. **Service health** reports the PulseWatch API and MongoDB readiness check, independently of your monitors. Use **Refresh dashboard** to fetch the latest counts and check both services again.
+
+With no monitors, choose an available endpoint to prefill the setup form. Once you have monitors, select **View all** or [Monitors](http://localhost:5173/monitors) for the full searchable list. On small screens, open the menu beside the PulseWatch logo to switch pages or sign out.
+
 ## Try monitor management
 
 1. Sign in and select **Add monitor**. Enter a name, select **PulseWatch API** and choose a one-minute or five-minute interval. Save and reload to check persistence.
@@ -114,7 +120,7 @@ The dashboard sends the last revision in `If-Match` on PATCH and DELETE, for exa
 
 ~~~text
 client/
-  src/app/               React app shell, shared API client and styles
+  src/app/               Routing, responsive navigation, shared API client and styles
   src/features/auth/     Registration, login and account forms
   src/features/monitors/ Private monitor dashboard, forms and filters
   src/features/health/   API connection check
@@ -145,10 +151,11 @@ node --test server/tests/incident.test.mjs
 
 ## Development with Code0
 
-Code0's Git Tree in VS Code supported three local reviews. The [development log](docs/code0-log.md) records the checks and outcomes.
+Code0's Git Tree in VS Code supported four local reviews. The [development log](docs/code0-log.md) records the checks and outcomes.
 
 - **Incident transitions.** Comparing the tests to the paused branch revealed missing coverage for a late failure. Added tests for late results and repeated pauses.
 - **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
 - **Monitor management.** Compared ownership filters with the unique index. Two-account tests confirmed private access and showed that pausing reserves an endpoint while archiving releases it.
+- **Dashboard routing.** Compared the React sign-in destination with the Express fallback routes. Direct loads and reloads worked in the built app, and the route test confirmed that API errors still return JSON.
 
 Codex assisted with implementation and tests. The Code0 activities above used its diff viewer. Code0 chat returned no usable AI suggestions in these sessions.

@@ -63,9 +63,12 @@ export function createApp({
   // # Allow a hard refresh on any known React page without swallowing API 404s
   if (clientDir) {
     app.use(express.static(clientDir))
-    app.get(['/login', '/register', '/account', '/monitors', '/health'], (_req, res) => {
-      res.sendFile('index.html', { root: clientDir })
-    })
+    app.get(
+      ['/login', '/register', '/account', '/dashboard', '/monitors', '/health'],
+      (_req, res) => {
+        res.sendFile('index.html', { root: clientDir })
+      },
+    )
   }
   app.use(notFound)
   app.use(handleError)

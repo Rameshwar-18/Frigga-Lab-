@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import request from 'supertest'
 import { createApp } from '../src/app.js'
 import { readConfig } from '../src/config/env.js'
@@ -19,6 +20,17 @@ test('API health responds without a database or cached result', async () => {
 test('unknown API routes return a JSON 404', async () => {
   const response = await request(app).get('/api/v1/missing').expect(404)
   assert.equal(response.body.error.code, 'NOT_FOUND')
+})
+
+// # Bookmarked workspace pages load React even on a direct request to Express
+test('workspace links survive a refresh without turning API errors into HTML', async () => {
+  const clientDir = fileURLToPath(new URL('../../client/', import.meta.url))
+  const web = request(createApp({ clientDir }))
+  for (const path of ['/dashboard', '/monitors', '/account', '/health']) {
+    const page = await web.get(path).expect(200).expect('Content-Type', /html/)
+    assert.match(page.text, /id="root"/)
+  }
+  await web.get('/api/v1/dashboard').expect(404).expect('Content-Type', /json/)
 })
 
 test('malformed and oversized JSON get distinct client errors', async () => {

@@ -2,10 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 
 // # Native dialogs keep keyboard focus inside and support Escape to cancel
-export function MonitorDialog({ action, monitor, label, available, busy, onClose, onSave, error }) {
+export function MonitorDialog({
+  action,
+  monitor,
+  target,
+  label,
+  available,
+  busy,
+  onClose,
+  onSave,
+  error,
+}) {
   const dialog = useRef(null)
   const initialFocus = useRef(null)
   const [invalid, setInvalid] = useState('')
+  const [name, setName] = useState(monitor?.name ?? target?.label ?? '')
+  const [customName, setCustomName] = useState(!target)
   const archive = action === 'archive'
   const title = { add: 'Add monitor', edit: 'Edit monitor', archive: 'Archive monitor?' }[action]
   useEffect(() => {
@@ -63,10 +75,14 @@ export function MonitorDialog({ action, monitor, label, available, busy, onClose
                 ref={initialFocus}
                 required
                 maxLength={80}
-                defaultValue={monitor?.name}
+                value={name}
                 placeholder="e.g. Checkout API"
                 aria-invalid={Boolean(invalid)}
-                onChange={() => setInvalid('')}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setCustomName(true)
+                  setInvalid('')
+                }}
               />
             </div>
             <div className="field">
@@ -74,7 +90,16 @@ export function MonitorDialog({ action, monitor, label, available, busy, onClose
               {monitor ? (
                 <input id="target" readOnly value={label ?? 'Endpoint unavailable'} />
               ) : (
-                <select id="target" name="targetId" required defaultValue={available[0].id}>
+                <select
+                  id="target"
+                  name="targetId"
+                  required
+                  defaultValue={target?.id ?? available[0].id}
+                  onChange={(event) => {
+                    // Keep the suggested name in sync until the user types their own.
+                    if (!customName) setName(event.target.selectedOptions[0].text)
+                  }}
+                >
                   {available.map(({ id, label }) => (
                     <option key={id} value={id}>
                       {label}

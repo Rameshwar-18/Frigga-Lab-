@@ -6,6 +6,7 @@ import { authRequest, errorMessage } from './api.js'
 import { MonitorsPage } from '../features/monitors/MonitorsPage.jsx'
 import { ConnectionCheck } from '../features/health/ConnectionCheck.jsx'
 import { Brand } from '../features/health/ServicePanel.jsx'
+import { Workspace } from './Workspace.jsx'
 
 // # Restore the server session before rendering private routes
 export function App() {
@@ -54,7 +55,7 @@ export function App() {
         Loading PulseWatch…
       </div>
     )
-  const home = user ? '/monitors' : '/login'
+  const home = user ? '/dashboard' : '/login'
   function publicPage(register) {
     if (user) return <Navigate to={home} replace />
     if (problem)
@@ -73,36 +74,27 @@ export function App() {
     <Routes>
       <Route path="/login" element={publicPage(false)} />
       <Route path="/register" element={publicPage(true)} />
-      <Route
-        path="/monitors"
-        element={
-          user ? (
-            <MonitorsPage key={user.id} user={user} onUser={setUser} />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/account"
-        element={
-          user ? (
-            <Shell destination="/monitors" label="Monitors">
-              <AccountPage key={user.id} user={user} onUser={setUser} />
+      {/* # The workspace persists between screens and resets when the account changes. */}
+      {user ? (
+        <Route element={<Workspace key={user.id} user={user} onUser={setUser} />}>
+          <Route
+            path="/dashboard"
+            element={<MonitorsPage key="dashboard" overview onUser={setUser} />}
+          />
+          <Route path="/monitors" element={<MonitorsPage key="monitors" onUser={setUser} />} />
+          <Route path="/account" element={<AccountPage user={user} onUser={setUser} />} />
+          <Route path="/health" element={<ConnectionCheck />} />
+        </Route>
+      ) : (
+        <Route
+          path="/health"
+          element={
+            <Shell destination="/login" label="Sign in">
+              <ConnectionCheck />
             </Shell>
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/health"
-        element={
-          <Shell destination={home} label={user ? 'Monitors' : 'Sign in'}>
-            <ConnectionCheck />
-          </Shell>
-        }
-      />
+          }
+        />
+      )}
       <Route path="*" element={<Navigate to={home} replace />} />
     </Routes>
   )

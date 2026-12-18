@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-18 — Dashboard routing
+
+**Task.** Make the dashboard the signed-in home page and keep direct links working on refresh.
+
+**Code0 activity.** Codex used the staged diffs in Code0's Git Tree to compare the new [React destination](../client/src/app/App.jsx) with the [Express list of client routes](../server/src/app.js). The review used the diff viewer only.
+
+**Verification and outcome.** After registering, the browser opened the dashboard. A direct request to the built app at `/dashboard` and a reload both restored the monitor list. The [route test](../server/tests/app.test.js) checks the four workspace paths and confirms that an unknown API path still returns a JSON 404.
+
 ## 2026-12-18 — Reviewing monitor ownership and duplicate handling
 
 **Task.** Verify that monitors are private to their owner and that a paused monitor keeps its endpoint until archived.
