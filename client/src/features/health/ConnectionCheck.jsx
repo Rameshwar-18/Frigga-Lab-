@@ -1,16 +1,36 @@
 import { useEffect, useState } from 'react'
 
-const endpoint = '/api/v1/health'
+// # Check both services through Express
+const endpoint = '/api/v1/health/ready'
+const titles = {
+  checking: 'Checking services…',
+  connected: 'API and database connected',
+  unconfigured: 'API connected',
+  unavailable: 'Database unavailable',
+  offline: 'API unavailable',
+}
+const messages = {
+  checking: 'Waiting for PulseWatch to respond.',
+  connected: 'MongoDB responded to the latest ping.',
+  unconfigured: 'Set MONGODB_URI in server/.env and restart the server to enable MongoDB.',
+  unavailable: 'The API responded, but the MongoDB check failed.',
+  offline: 'Check that the Express server is running, then try again.',
+}
 
 async function checkConnection(signal) {
   const response = await fetch(endpoint, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
   })
-  if (!response.ok) return false
   const data = await response.json()
-  return data.service === 'pulsewatch-api' && data.status === 'ok'
+  if (data.service !== 'pulsewatch-api') return 'offline'
+  if (response.ok && data.database === 'connected') return 'connected'
+  if (response.status === 503 && ['unconfigured', 'unavailable'].includes(data.database)) {
+    return data.database
+  }
+  return 'offline'
 }
 
+// # Ignore responses from a previous check after unmounting
 export function ConnectionCheck() {
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState(null)
@@ -18,10 +38,10 @@ export function ConnectionCheck() {
   useEffect(() => {
     const controller = new AbortController()
     checkConnection(controller.signal)
-      .catch(() => false)
-      .then((connected) => {
+      .catch(() => 'offline')
+      .then((status) => {
         if (!controller.signal.aborted) {
-          setResult({ connected, time: new Date().toLocaleTimeString() })
+          setResult({ status, time: new Date().toLocaleTimeString() })
         }
       })
     return () => controller.abort()
@@ -32,22 +52,13 @@ export function ConnectionCheck() {
     setAttempt((value) => value + 1)
   }
 
-  const status = !result ? 'checking' : result.connected ? 'online' : 'offline'
-  const titles = {
-    checking: 'Checking API…',
-    online: 'API connected',
-    offline: 'API unavailable',
-  }
+  const status = result?.status ?? 'checking'
 
   return (
     <section>
       <div role="status">
         <h1 className={status}>{titles[status]}</h1>
-        <p>
-          {status === 'offline'
-            ? 'Check that the Express server is running, then try again.'
-            : 'This check covers the PulseWatch API only.'}
-        </p>
+        <p>{messages[status]}</p>
       </div>
       <dl>
         <div>

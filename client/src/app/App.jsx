@@ -1,5 +1,6 @@
 import { ConnectionCheck } from '../features/health/ConnectionCheck.jsx'
 
+// # Application shell and connection overview
 export function App() {
   return (
     <main>

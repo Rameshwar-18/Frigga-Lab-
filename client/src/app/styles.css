@@ -1,3 +1,4 @@
+/* # Page layout and typography */
 body {
   margin: 0;
   color: #152e2a;
@@ -41,6 +42,7 @@ h1 {
   letter-spacing: -0.04em;
 }
 
+/* # Service health indicator */
 h1::before {
   content: '';
   width: 0.7rem;
@@ -49,10 +51,15 @@ h1::before {
   background: #84938c;
 }
 
-.online::before {
+.connected::before {
   background: #0e9663;
   box-shadow: 0 0 0 4px #dff8eb;
 }
+.unconfigured::before {
+  background: #b77200;
+  box-shadow: 0 0 0 4px #fff3d6;
+}
+.unavailable::before,
 .offline::before {
   background: #c14332;
   box-shadow: 0 0 0 4px #ffede8;
@@ -80,6 +87,7 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 
+/* # Retry control */
 button {
   background: #143c37;
   color: white;

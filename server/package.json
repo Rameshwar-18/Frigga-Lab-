@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/index.js",
     "start": "node --env-file-if-exists=.env src/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "db:check": "node --env-file-if-exists=.env scripts/check-database.js"
   },
   "dependencies": {
     "express": "^5.2.1",

@@ -3,6 +3,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 
+// # Shared JavaScript checks and client-only React rules
 export default defineConfig([
   globalIgnores(['**/dist/**', '**/coverage/**']),
   {

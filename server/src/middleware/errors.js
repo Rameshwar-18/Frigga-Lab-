@@ -1,7 +1,9 @@
+// # Unknown routes
 export function notFound(_req, res) {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } })
 }
 
+// # Report safe errors without leaking request bodies or stack traces
 export function handleError(error, _req, res, next) {
   if (res.headersSent) return next(error)
   if (error.type === 'entity.parse.failed') {

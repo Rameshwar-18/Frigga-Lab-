@@ -4,6 +4,7 @@ import request from 'supertest'
 import { createApp } from '../src/app.js'
 import { readConfig } from '../src/config/env.js'
 
+// # API liveness and input handling
 const app = createApp()
 
 test('API health responds without a database or cached result', async () => {
@@ -34,6 +35,7 @@ test('malformed and oversized JSON get distinct client errors', async () => {
   }
 })
 
+// # Server configuration
 test('port configuration accepts valid ports and rejects invalid overrides', () => {
   assert.equal(readConfig({}).PORT, 4000)
   assert.equal(readConfig({ PORT: '4100' }).PORT, 4100)

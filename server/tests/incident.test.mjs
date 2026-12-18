@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { initialState, transition } from '../src/monitoring/incident.mjs'
 
+// # Replay events at one-minute intervals
 function trace(...events) {
   let state = initialState
   const statuses = []
@@ -15,6 +16,7 @@ function trace(...events) {
   return { statuses, incidents }
 }
 
+// # Failure thresholds and recovery
 test('a transient failure clears without an incident', () => {
   assert.deepEqual(trace('success', 'failure', 'success'), {
     statuses: ['up', 'suspect', 'up'],
@@ -39,6 +41,7 @@ test('a gap and further failures during an outage do not duplicate or close it',
   })
 })
 
+// # Pause and resume behavior
 test('pausing interrupts an outage and ignores late results until resumed', () => {
   assert.deepEqual(trace('failure', 'failure', 'pause', 'success', 'resume', 'failure'), {
     statuses: ['suspect', 'down', 'paused', 'paused', 'pending', 'suspect'],

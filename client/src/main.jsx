@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app/App.jsx'
 import './app/styles.css'
 
+// # Mount the PulseWatch client
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

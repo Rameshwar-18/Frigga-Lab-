@@ -1,3 +1,4 @@
+// # Initial monitor state
 export const initialState = Object.freeze({ status: 'pending' })
 
 // The scheduler supplies deduplicated events in order, with UTC timestamps in ms.
@@ -7,6 +8,7 @@ export function transition(state, event, at) {
     throw new TypeError('Expected a timestamp in milliseconds')
   }
 
+  // # Ignore late probes while paused
   const down = state.status === 'down'
   if (state.status === 'paused') {
     if (event === 'resume') return { state: initialState }
@@ -15,6 +17,7 @@ export function transition(state, event, at) {
     throw new RangeError('Unknown monitor event')
   }
 
+  // # Determine whether to open, resolve or interrupt an incident
   switch (event) {
     case 'failure':
       if (down) return { state }
