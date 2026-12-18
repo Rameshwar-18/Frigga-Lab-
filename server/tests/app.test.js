@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import request from 'supertest'
+import { createApp } from '../src/app.js'
+import { readConfig } from '../src/config/env.js'
+
+const app = createApp()
+
+test('API health responds without a database or cached result', async () => {
+  const response = await request(app)
+    .get('/api/v1/health')
+    .expect(200)
+    .expect('Cache-Control', 'no-store')
+    .expect('Content-Type', /json/)
+  assert.deepEqual(response.body, { service: 'pulsewatch-api', status: 'ok' })
+})
+
+test('unknown API routes return a JSON 404', async () => {
+  const response = await request(app).get('/api/v1/missing').expect(404)
+  assert.equal(response.body.error.code, 'NOT_FOUND')
+})
+
+test('malformed and oversized JSON get distinct client errors', async () => {
+  for (const [body, status, code] of [
+    ['{', 400, 'INVALID_JSON'],
+    [JSON.stringify({ value: 'x'.repeat(33000) }), 413, 'BODY_TOO_LARGE'],
+  ]) {
+    const response = await request(app)
+      .post('/api/v1/missing')
+      .type('json')
+      .send(body)
+      .expect(status)
+    assert.equal(response.body.error.code, code)
+  }
+})
+
+test('port configuration accepts valid ports and rejects invalid overrides', () => {
+  assert.equal(readConfig({}).PORT, 4000)
+  assert.equal(readConfig({ PORT: '4100' }).PORT, 4100)
+  for (const PORT of ['0', '-1', '1.2', '65536', 'text']) {
+    assert.throws(() => readConfig({ PORT }), /PORT/)
+  }
+})

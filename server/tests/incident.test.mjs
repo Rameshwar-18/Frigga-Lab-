@@ -60,7 +60,10 @@ test('a pause clears a pending failure and cannot be undone by late events', () 
 test('resume on an active monitor cannot erase an open incident', () => {
   const result = trace('failure', 'failure', 'resume', 'success')
   assert.deepEqual(result.statuses, ['suspect', 'down', 'down', 'up'])
-  assert.deepEqual(result.incidents.map(change => change.type), ['opened', 'resolved'])
+  assert.deepEqual(
+    result.incidents.map((change) => change.type),
+    ['opened', 'resolved'],
+  )
 })
 
 test('invalid events and timestamps are rejected', () => {
