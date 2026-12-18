@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AccountPage } from '../features/auth/AccountPage.jsx'
 import { AuthPage } from '../features/auth/AuthPage.jsx'
-import { authRequest, errorMessage } from '../features/auth/api.js'
+import { authRequest, errorMessage } from './api.js'
+import { MonitorsPage } from '../features/monitors/MonitorsPage.jsx'
 import { ConnectionCheck } from '../features/health/ConnectionCheck.jsx'
 import { Brand } from '../features/health/ServicePanel.jsx'
 
@@ -53,9 +54,9 @@ export function App() {
         Loading PulseWatch…
       </div>
     )
-  const home = user ? '/account' : '/login'
+  const home = user ? '/monitors' : '/login'
   function publicPage(register) {
-    if (user) return <Navigate to="/account" replace />
+    if (user) return <Navigate to={home} replace />
     if (problem)
       return (
         <main className="settings">
@@ -73,10 +74,20 @@ export function App() {
       <Route path="/login" element={publicPage(false)} />
       <Route path="/register" element={publicPage(true)} />
       <Route
+        path="/monitors"
+        element={
+          user ? (
+            <MonitorsPage key={user.id} user={user} onUser={setUser} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
+      <Route
         path="/account"
         element={
           user ? (
-            <Shell destination="/health" label="Service health">
+            <Shell destination="/monitors" label="Monitors">
               <AccountPage key={user.id} user={user} onUser={setUser} />
             </Shell>
           ) : (
@@ -87,7 +98,7 @@ export function App() {
       <Route
         path="/health"
         element={
-          <Shell destination={home} label={user ? 'My account' : 'Sign in'}>
+          <Shell destination={home} label={user ? 'Monitors' : 'Sign in'}>
             <ConnectionCheck />
           </Shell>
         }

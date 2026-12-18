@@ -6,6 +6,7 @@ const schema = z.object({
   SESSION_SECRET: z.string().default(''),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   TRUST_PROXY: z.enum(['0', '1']).default('0'),
+  PROBE_TARGETS: z.string().trim().default('[]'),
   MONGODB_URI: z
     .string()
     .trim()

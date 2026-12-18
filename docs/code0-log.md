@@ -1,5 +1,15 @@
 # Code0 development log
 
+## 2026-12-18 — Reviewing monitor ownership and duplicate handling
+
+**Task.** Verify that monitors are private to their owner and that a paused monitor keeps its endpoint until archived.
+
+**Code0 activity.** Codex asked Code0 chat for three tests covering ownership and concurrent writes. The provider reported an expired login. No chat suggestions were used. In Code0's Git Tree, Codex reviewed the staged [monitor routes](../server/src/modules/monitors/router.js) and [model](../server/src/modules/monitors/model.js). The list filter and the partial unique index both use the owner and archive state. The index also includes the endpoint ID and applies to paused records.
+
+**Independent verification.** The [API tests](../server/tests/monitors.test.js) and a live Atlas check used separate accounts. The second account could create its own monitor for the same endpoint but could not list, read, modify or archive the first account's record. A duplicate for the first account returned 409 while paused. After archival, creating a new monitor for the endpoint returned 201.
+
+**Outcome.** Atlas accepted one of two simultaneous edits to the same revision and rejected the other with 412. The browser also preserved the newer paused state when an older edit was submitted in another tab. Temporary Atlas test data was removed. This entry records a diff review only.
+
 ## 2026-12-18 — Checking account writes against session revocation
 
 **Task.** Prevent an older session from saving profile edits if a password change invalidates it during the request.

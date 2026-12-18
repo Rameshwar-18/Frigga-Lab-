@@ -1,6 +1,6 @@
 # PulseWatch
 
-PulseWatch is a website and API monitoring project built with MongoDB, Express, React and Node.js. You can create an account, sign in, edit your display name, change your password, sign out and check the API and database connection. The incident rules run independently in the test suite. Scheduled website checks and the monitoring dashboard are planned.
+PulseWatch is a website and API monitoring project built with MongoDB, Express, React and Node.js. Signed-in users can manage a private list of monitors, change their display name or password and check the API and database connection. The dashboard saves schedules in MongoDB. The background checker is still planned, so enabled monitors stay pending and there are no uptime or latency measurements yet.
 
 The [build plan](docs/pulsewatch-build-plan.md) covers the first release, architecture, API, data model and test cases.
 
@@ -38,7 +38,7 @@ The server uses a shared Mongoose connection to the `pulsewatch` database. A bla
 
 ## Try the account workflow
 
-1. Register with a display name, an email address and a passphrase of 15–128 characters. Refresh the account page to check that you stay signed in.
+1. Register with a display name, an email address and a passphrase of 15–128 characters. Refresh the [Monitors](http://localhost:5173/monitors) page to check that you stay signed in. Select your avatar to open account settings.
 2. Save a new display name. Sign in to the same account in a private window and check the updated name.
 3. In the first window, select **Password**, enter your current password and a new passphrase, then save. Refresh the private window. It should return to sign-in.
 4. Sign out of the first window and revisit [Account settings](http://localhost:5173/account). Confirm that the old password fails and the new one works.
@@ -68,7 +68,7 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 | --- | --- |
 | `npm run dev` | Start the Vite client and Express API with automatic reload |
 | `npm run dev -w client` or `npm run dev -w server` | Run only one workspace |
-| `npm test` | Run offline account, API, database and incident tests with Node's test runner |
+| `npm test` | Run offline account, monitor, API, database and incident tests with Node's test runner |
 | `npm run db:check` | Verify live MongoDB read and write permissions |
 | `npm run lint` | Check JavaScript and JSX with ESLint |
 | `npm run format:check` | Verify formatting without editing files |
@@ -78,21 +78,55 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 
 Stop the development servers before running the built app on the same port. Run `npm run build` before `npm start` and after changing the client.
 
+## Try monitor management
+
+1. Sign in and select **Add monitor**. Enter a name, select **PulseWatch API** and choose a one-minute or five-minute interval. Save and reload to check persistence.
+2. Select **Pause**, then use the pencil button to change the name and interval. The monitor stays paused. Search for its name or select the **Paused** filter to find it.
+3. Select **Resume**. The monitor returns to pending and is due immediately. Open **Edit** in a second tab, pause in the first tab, then try to save the older edit. The app warns you and reloads the current record.
+4. Select the archive icon, then **Cancel** to keep the record. Confirming **Archive monitor** stops scheduling and removes the monitor from your list. The archived record stays in MongoDB. Adding the same endpoint again creates a separate record.
+
+### Endpoints
+
+Development includes two local endpoints from the running Express app, **PulseWatch API** and **Database readiness**. Production excludes both. To offer other endpoints, set `PROBE_TARGETS` in `server/.env` and restart the server. Use only HTTPS endpoints you control or have permission to monitor. Replace this example with your own endpoint.
+
+```dotenv
+PROBE_TARGETS=[{"id":"store","label":"Store API","url":"https://example.com/health"}]
+```
+
+The catalog accepts up to 50 entries. Use a stable, unique ID of up to 64 lowercase letters, digits or hyphens, starting with a letter. The `local-` prefix is reserved. Give a new destination a new ID so its history stays separate. Signed-in users see the IDs and labels. The server keeps the URLs private. Each account can have one unarchived monitor per endpoint, including paused monitors.
+
+### Monitor API
+
+These routes require a signed-in session. Prefix paths with `/api/v1` and send `X-PulseWatch-Request: 1` on writes. Supply JSON for POST and PATCH requests.
+
+| Request | Behavior |
+| --- | --- |
+| GET /targets | List the IDs and labels of approved endpoints |
+| GET /monitors | List this account's unarchived monitors, newest first |
+| GET /monitors/:id | Return one owned monitor and its revision in the ETag header |
+| POST /monitors | Create a monitor with `name` (1–80 characters), `targetId` and numeric `intervalSec` (60 or 300) |
+| PATCH /monitors/:id | Change `name`, `intervalSec` or `enabled`. The endpoint remains fixed. |
+| DELETE /monitors/:id | Archive the monitor, clear its next check and return 204 |
+
+The dashboard sends the last revision in `If-Match` on PATCH and DELETE, for example `If-Match: "0"`. Stale writes return 412. Duplicate endpoints return 409. Missing, archived and other users' records return the same 404. The [monitor tests](server/tests/monitors.test.js) exercise the API with two independent sessions and an in-memory model.
+
 ## Repository layout
 
 ~~~text
 client/
-  src/app/               React app shell and styles
+  src/app/               React app shell, shared API client and styles
   src/features/auth/     Registration, login and account forms
+  src/features/monitors/ Private monitor dashboard, forms and filters
   src/features/health/   API connection check
   public/                Static assets
 server/
   src/app.js             Express application factory
   src/index.js           HTTP listener and client build location
-  src/config/            Environment validation and database connection
+  src/config/            Environment validation, target catalog and database connection
   scripts/               Opt-in live database check
   src/middleware/        Session checks, JSON errors and unknown routes
   src/modules/auth/      Account storage, request validation and session routes
+  src/modules/monitors/  Monitor model, owner-scoped routes and schedule changes
   src/modules/health/    Liveness and database readiness endpoints
   src/monitoring/        Incident state transitions
   tests/                 API and incident tests
@@ -111,4 +145,10 @@ node --test server/tests/incident.test.mjs
 
 ## Development with Code0
 
-Code0's Git Tree in VS Code helped compare implementation changes with tests for incident transitions and account sessions. The account review identified a profile update that could still go through after another device changed the password. A regression test now checks that the update fails and the old name stays intact. The [development log](docs/code0-log.md) records the checks and outcomes. Both reviews used the diff viewer. Code0 chat returned no usable suggestions, so these reviews are logged separately from AI assistance.
+Code0's Git Tree in VS Code supported three local reviews. The [development log](docs/code0-log.md) records the checks and outcomes.
+
+- **Incident transitions.** Comparing the tests to the paused branch revealed missing coverage for a late failure. Added tests for late results and repeated pauses.
+- **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
+- **Monitor management.** Compared ownership filters with the unique index. Two-account tests confirmed private access and showed that pausing reserves an endpoint while archiving releases it.
+
+Codex assisted with implementation and tests. The Code0 activities above used its diff viewer. Code0 chat returned no usable AI suggestions in these sessions.

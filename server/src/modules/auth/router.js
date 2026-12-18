@@ -3,7 +3,8 @@ import argon2 from 'argon2'
 import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { endSession, rejectSession, requireUser, startSession } from '../../middleware/session.js'
-import { loginBody, passwordBody, profileBody, registerBody, validate } from './validation.js'
+import { validate } from '../../middleware/validate.js'
+import { loginBody, passwordBody, profileBody, registerBody } from './validation.js'
 
 // # Use Argon2id with its own random salt for each password
 function hashPassword(value) {
