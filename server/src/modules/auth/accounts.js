@@ -8,14 +8,26 @@ const userSchema = new Schema(
     email: { type: String, required: true, lowercase: true, trim: true, unique: true },
     passwordHash: { type: String, required: true, select: false },
     sessionVersion: { type: Number, default: 0, required: true },
+    // # Email alerts require both mailbox verification and an active opt-in.
+    emailVerifiedAt: Date,
+    emailEnabledAt: Date,
+    codeDigest: { type: String, select: false },
+    codeExpiresAt: Date,
+    codeRequestedAt: Date,
+    codeAttempts: Number,
   },
   { timestamps: true },
 )
 
 // # Reuse the app's MongoDB pool and ensure indexes exist before accepting signups
-export async function createAccounts(database) {
+export async function createUserModel(database) {
   const User = database.model('User', userSchema)
   await User.init()
+  return User
+}
+
+export async function createAccounts(database) {
+  const User = await createUserModel(database)
   await database.collection('sessions').createIndex({ expires: 1 }, { expireAfterSeconds: 0 })
 
   const store = MongoStore.create({

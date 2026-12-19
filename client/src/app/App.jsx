@@ -1,4 +1,5 @@
 import { IncidentsPage } from '../features/incidents/IncidentsPage.jsx'
+import { NotificationsPage } from '../features/notifications/NotificationsPage.jsx'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AccountPage } from '../features/auth/AccountPage.jsx'
@@ -86,6 +87,10 @@ export function App() {
           <Route path="/monitors" element={<MonitorsPage key="monitors" onUser={setUser} />} />
           <Route path="/monitors/:id" element={<AnalyticsPage onUser={setUser} />} />
           <Route path="/incidents" element={<IncidentsPage onUser={setUser} />} />
+          <Route
+            path="/notifications"
+            element={<NotificationsPage user={user} onUser={setUser} />}
+          />
           <Route path="/account" element={<AccountPage user={user} onUser={setUser} />} />
           <Route path="/health" element={<ConnectionCheck />} />
         </Route>

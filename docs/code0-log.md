@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-19 — Email retries and notifications
+
+**Task.** Verify that temporary SMTP failures have a retry limit and that recovery messages cannot overtake an opening alert.
+
+**Code0 activity.** Codex reviewed the staged [delivery worker](../server/src/modules/alerts/delivery.js) and [SMTP test](../server/integration/alerts.mjs) in Code0's Git Tree in VS Code. The worker specified three delays. The test only simulated one temporary refusal followed by success. Code0 Chat reported an expired Claude login, so this activity used the diff viewer.
+
+**Independent verification and outcome.** The expanded MongoDB test advanced the clock through 30 seconds, two minutes and ten minutes. No early retry ran, and the fourth failed attempt ended the job. A permanent refusal after lease expiry stopped after one attempt. A separate sequence captured a verification message, one outage and one recovery in a disposable SMTP inbox. The timestamps confirmed 180 seconds of downtime from the first failure. All three integration tests passed. No external mail was sent.
+
 ## 2026-12-19 — Incident history across chart boundaries
 
 **Task.** Check that a monitor report includes an outage that began before the selected period and continued into it.

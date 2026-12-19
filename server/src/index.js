@@ -7,9 +7,12 @@ import { createAccounts } from './modules/auth/accounts.js'
 import { createMonitorModel } from './modules/monitors/model.js'
 import { createCheckModel } from './modules/monitors/checks.js'
 import { createIncidentModel } from './modules/incidents/model.js'
+import { createAlerts } from './modules/alerts/model.js'
+import { createMailer } from './modules/alerts/mail.js'
 
 // # Connect before serving requests when MongoDB is configured
 const config = readConfig(process.env)
+const send = createMailer(process.env)
 const targets = readTargets(config)
 const { PORT, MONGODB_URI, SESSION_SECRET, NODE_ENV, TRUST_PROXY } = config
 const database = MONGODB_URI ? await connectDatabase(MONGODB_URI) : undefined
@@ -21,6 +24,7 @@ const Monitor = database ? await createMonitorModel(database) : undefined
 const Check = database ? await createCheckModel(database) : undefined
 const Incident = database ? await createIncidentModel(database) : undefined
 const app = createApp({
+  alerts: database ? await createAlerts(database, send) : undefined,
   clientDir,
   database,
   accounts,

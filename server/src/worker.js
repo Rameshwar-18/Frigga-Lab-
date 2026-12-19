@@ -7,10 +7,14 @@ import { createMonitorModel } from './modules/monitors/model.js'
 import { createProbe } from './monitoring/probe.js'
 import { runWorker } from './monitoring/runner.js'
 import { workerStore } from './monitoring/store.js'
+import { createAlerts } from './modules/alerts/model.js'
+import { createMailer } from './modules/alerts/mail.js'
+import { runDelivery } from './modules/alerts/delivery.js'
 
 // # This process owns scheduling and runs even when no dashboard is open.
 async function main() {
   const config = readConfig(process.env)
+  const send = createMailer(process.env)
   const catalog = readTargets(config)
   if (!config.MONGODB_URI || !catalog.length) {
     if (config.NODE_ENV === 'production') throw new Error('Worker configuration is incomplete.')
@@ -34,9 +38,13 @@ async function main() {
     const Monitor = await createMonitorModel(database)
     const Check = await createCheckModel(database)
     const Incident = await createIncidentModel(database)
-    const store = workerStore(database, Monitor, Check, [...targets.keys()], Incident)
+    const alerts = await createAlerts(database, send)
+    const store = workerStore(database, Monitor, Check, [...targets.keys()], Incident, alerts)
     console.log(`Monitoring worker ready for ${targets.size} approved endpoints.`)
-    await runWorker({ store, targets, probe: createProbe(config), signal: controller.signal })
+    await Promise.all([
+      runWorker({ store, targets, probe: createProbe(config), signal: controller.signal }),
+      runDelivery(alerts, controller.signal),
+    ])
   } finally {
     await database.close()
   }

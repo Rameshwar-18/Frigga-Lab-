@@ -34,7 +34,10 @@ function setup() {
       return Object.assign(row, $set, { revision: row.revision + $inc.revision })
     },
   }
-  const Incident = { db: { transaction: async (run) => run({}) }, updateOne: async () => ({}) }
+  const Incident = {
+    db: { transaction: async (run) => run({}) },
+    findOneAndUpdate: async () => ({}),
+  }
   const { browser, app } = fixture({
     Monitor,
     targets,

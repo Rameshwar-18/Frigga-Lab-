@@ -60,7 +60,7 @@ Express validates inputs with Zod and hashes passwords with Argon2id. MongoDB st
 
 For deployment, serve the built app and API on one HTTPS origin and set `NODE_ENV=production`. Use `TRUST_PROXY=1` only behind one trusted reverse proxy that overwrites forwarded headers and prevents direct access to Express.
 
-**Current limits.** Registration, sign-in and password changes share a limit of 15 attempts per IP per 15 minutes within each server process. Multiple replicas would need a shared rate limiter. Accounts support self-service profile and password changes. Email verification, email changes, password recovery and administrator tools are outside this release.
+**Current limits.** Registration, sign-in and password changes share a limit of 15 attempts per IP per 15 minutes within each server process. Multiple replicas would need a shared rate limiter. Accounts support self-service profile and password changes. Only email alerts require mailbox verification. Email changes, password recovery and administrator tools are outside this release.
 
 ## Commands
 
@@ -70,7 +70,7 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 | `npm run worker` | Run just the background worker using the server configuration |
 | `npm run dev -w client` or `npm run dev -w server` | Run only one workspace |
 | `npm test` | Run offline account, monitor, API, database and incident tests with Node's test runner |
-| `npm run test:worker` | Start a temporary local MongoDB replica set, a loopback HTTP endpoint and the actual worker. The first run downloads MongoDB. Two scheduled checks take about a minute. No Atlas credentials are needed. |
+| `npm run test:worker` | Start disposable MongoDB replica sets, a loopback HTTP endpoint, a local SMTP inbox and the actual monitoring worker. The first run downloads MongoDB. Two scheduled checks take about a minute. No Atlas credentials are needed. |
 | `npm run db:check` | Verify live MongoDB read and write permissions |
 | `npm run lint` | Check JavaScript and JSX with ESLint |
 | `npm run format:check` | Verify formatting without editing files |
@@ -111,7 +111,7 @@ The catalog accepts up to 50 entries. Use a stable, unique ID of up to 64 lowerc
 - Each GET has a five-second deadline. Latency measures time through response headers. The worker discards the body, never follows redirects and checks resolved addresses before connecting. Only the two built-in development URLs may use HTTP on loopback.
 - A 2xx response sets **Up**. The first failure sets **Suspect**, two consecutive failures set **Down**, and one success restores **Up**. Failures include non-2xx responses, timeouts and DNS or TLS errors. A missed observation breaks an unconfirmed failure streak. **Unknown** means the worker could not evaluate a target. **Stale** means there is no fresh observation after two intervals plus five seconds.
 - A transaction saves the check and advances the schedule together. A unique index allows one saved result per monitor and scheduled time. A crash can still cause a repeated network request. Pausing, editing or archiving cancels outstanding writes for the old configuration.
-- The dashboard and monitor list refresh results every 15 seconds while visible. MongoDB expires raw check records after seven days. The monitor keeps a separate latest result for display. Incident history is stored separately. Email alerts are planned.
+- The dashboard and monitor list refresh results every 15 seconds while visible. MongoDB expires raw check records after seven days. The monitor keeps a separate latest result for display. Incident history is stored separately. New incidents and recoveries also appear in the notification inbox.
 
 ### Uptime analytics and response times
 
@@ -148,6 +148,7 @@ client/
   src/features/auth/     Registration, login and account forms
   src/features/monitors/ Private monitor dashboard, forms and filters
   src/features/incidents/ Downtime history, filters and shared incident timeline
+  src/features/notifications/ Inbox, previews and email verification
   src/features/health/   API connection check
   public/                Static assets
 server/
@@ -160,6 +161,7 @@ server/
   src/modules/auth/      Account storage, request validation and session routes
   src/modules/monitors/  Monitor model, owner-scoped routes and schedule changes
   src/modules/incidents/ Incident storage, transition writes and history queries
+  src/modules/alerts/    Inbox, email preferences, SMTP and delivery retries
   src/modules/health/    Liveness and database readiness endpoints
   src/monitoring/        HTTP checks, scheduling, database claims and state changes
   tests/                 API, probe, worker and incident tests
@@ -185,6 +187,36 @@ To run only the incident tests, use the following command from the repository ro
 node --test server/tests/incident.test.mjs
 ```
 
+## Email alerts and notifications
+
+Open [Notifications](http://localhost:5173/notifications) to see the latest 30 alerts and mark all as read. The navigation badge counts unread messages across the account. The inbox refreshes every 15 seconds while the workspace is visible. Each alert links to that monitor's incident history.
+
+- **Preview mode** is the default. Use **View sample email** before any checks fail, or **View email** on a real alert. Preview messages stay in the app. Switching to SMTP later only affects new events.
+- **Outage** alerts appear on the second consecutive failure. Further failures and missed checks leave the same outage open. A successful check triggers a single **recovery** alert with elapsed time from the first failure. Pausing and archiving never announce recovery.
+- **Email delivery** is optional. The in-app inbox remains available when email is off or a send fails.
+
+### Enable SMTP
+
+1. In the Git-ignored `server/.env`, set `MAIL_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` using your provider's settings. Use a provider-approved sender address. Port 465 uses implicit TLS. Other ports, including 587, require STARTTLS. Keep credentials on the server.
+2. Restart the API and worker with the same settings. Sign in with an address whose inbox you control. Choose **Notifications → Send verification code**. Enter the six digits in the app and choose **Verify and enable**. Codes expire in ten minutes, with five guesses and a one-minute resend cooldown.
+3. To stop alerts, select **Turn off**. The worker checks consent again before sending. A message already handed to SMTP cannot be recalled.
+
+The worker stores an inbox entry in the same MongoDB transaction as the incident and check. A unique index prevents duplicate jobs for an incident, event and account. A separate loop claims queued messages with 90-second leases. A recovery waits for the opening attempt and any retries. Temporary failures retry after 30 seconds, two minutes and ten minutes. Permanent refusals stop immediately. **SMTP accepted** means the mail server accepted the message. Final inbox delivery depends on the provider. A timeout after acceptance can still cause a duplicate even with a stable Message-ID.
+
+Run `npm run test:worker` to exercise the [SMTP integration test](server/integration/alerts.mjs). It inspects the recipient, subjects, order and recovery duration in a disposable loopback inbox. It needs no external mail account.
+
+### Notification API
+
+All requests require a session. Prefix paths with `/api/v1` and send `X-PulseWatch-Request: 1` plus JSON on writes.
+
+| Request | Body | Result |
+| --- | --- | --- |
+| GET /notifications | — | Recent alerts, unread count, mail mode and verification status |
+| PATCH /notifications/read | `{}` | Mark all notifications for this account as read |
+| POST /notifications/code | `{}` | Request a code at the account's registered email address |
+| POST /notifications/confirm | `{"code":"123456"}` | Verify the address and enable alerts |
+| PATCH /notifications/email | `{"enabled":false}` | Change the verified account's email preference |
+
 ## Development with Code0
 
 Five examples from Code0's Git Tree in VS Code are summarized below. The [development log](docs/code0-log.md) records the checks and outcomes.
@@ -193,6 +225,6 @@ Five examples from Code0's Git Tree in VS Code are summarized below. The [develo
 - **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
 - **Monitor management.** Compared ownership filters with the unique index. Two-account tests confirmed private access and showed that pausing reserves an endpoint while archiving releases it.
 - **Uptime analytics.** Compared the daily aggregation with the database test. Added coverage for more than 20 checks so the recent history limit cannot silently change the reported success rate.
-- **Worker leases.** Compared the worker's write conditions with the integration test and found a missing case. A new test confirms that an expired claim cannot save a result even when no other worker has taken over.
+- **Worker leases and email retries.** Compared the worker and email jobs against the integration tests. Added checks for expired leases, all three retry delays, the four-attempt limit and permanent mail refusals.
 
 Codex assisted with implementation and tests. The Code0 activities above used its diff viewer. Code0 chat returned no usable AI suggestions in these sessions.

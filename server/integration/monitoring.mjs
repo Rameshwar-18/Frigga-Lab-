@@ -17,6 +17,7 @@ import { createCheckModel } from '../src/modules/monitors/checks.js'
 import { workerStore } from '../src/monitoring/store.js'
 import { createIncidentModel } from '../src/modules/incidents/model.js'
 import { verifyIncidents } from './incidents.mjs'
+import { createAlerts } from '../src/modules/alerts/model.js'
 
 // # Always use a new local replica set. Never read the project's database URI.
 test('standalone worker, database transactions and the signed-in API', async (t) => {
@@ -44,7 +45,8 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   const accounts = await createAccounts(db)
   const secret = randomUUID()
   const Incident = await createIncidentModel(db)
-  const app = createApp({ accounts, secret, Monitor, Check, Incident, targets })
+  const alerts = await createAlerts(db, null)
+  const app = createApp({ accounts, secret, Monitor, Check, Incident, targets, alerts })
   const client = request.agent(app).set('X-PulseWatch-Request', '1')
   await client
     .post('/api/v1/auth/register')
@@ -56,7 +58,7 @@ test('standalone worker, database transactions and the signed-in API', async (t)
     .expect(201)
   const monitorId = result.body.monitor.id
   const path = '/api/v1/monitors/' + monitorId
-  const store = workerStore(db, Monitor, Check, ['local-api'], Incident)
+  const store = workerStore(db, Monitor, Check, ['local-api'], Incident, alerts)
   const now = () => new Date()
   const success = { outcome: 'success', httpStatus: 200, latencyMs: 1 }
 
@@ -87,6 +89,7 @@ test('standalone worker, database transactions and the signed-in API', async (t)
       env: {
         ...process.env,
         NODE_ENV: 'development',
+        MAIL_MODE: 'preview',
         PORT: String(PORT),
         PROBE_TARGETS: '[]',
         MONGODB_URI: uri,
@@ -143,6 +146,7 @@ test('standalone worker, database transactions and the signed-in API', async (t)
     { code: 11000 },
   )
   assert.equal(await Incident.countDocuments(), 0)
+  assert.equal(await alerts.Alert.countDocuments(), 0)
   const after = await Monitor.findById(monitorId)
   assert.equal(after.state.status, 'suspect')
   assert.deepEqual(after.nextCheckAt, duplicateSlot)
@@ -177,4 +181,9 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   await t.test('incident lifecycle, history and account isolation', () =>
     verifyIncidents({ app, client, Monitor, Incident, store }),
   )
+  const inbox = await client.get('/api/v1/notifications').expect(200)
+  assert.equal(inbox.body.unread, 4)
+  assert.ok(inbox.body.notifications.every((row) => row.deliveryState === 'preview'))
+  assert.equal(inbox.body.notifications.filter((row) => row.event === 'resolved').length, 1)
+  await client.post('/api/v1/notifications/code').send({}).expect(409)
 })

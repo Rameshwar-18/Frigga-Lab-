@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Activity,
+  Bell,
   ChevronRight,
   HeartPulse,
   History,
@@ -14,11 +15,13 @@ import {
 } from 'lucide-react'
 import { useAccountForm } from '../features/auth/useAccountForm.js'
 import './workspace.css'
+import { useReport } from './useReport.js'
 
 const destinations = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { path: '/monitors', label: 'Monitors', icon: Radio },
   { path: '/incidents', label: 'Incidents', icon: History },
+  { path: '/notifications', label: 'Notifications', icon: Bell },
   { path: '/health', label: 'Service health', icon: HeartPulse },
   { path: '/account', label: 'Account settings', icon: Settings2 },
 ]
@@ -35,7 +38,7 @@ function Wordmark({ close }) {
 }
 
 // # Desktop and mobile use the same routes, session and sign-out action
-function Navigation({ user, onUser, close }) {
+function Navigation({ user, onUser, close, unread }) {
   const { submit, pending, notice } = useAccountForm(onUser)
   const initials = user.name
     .split(/\s+/)
@@ -58,6 +61,11 @@ function Navigation({ user, onUser, close }) {
           <NavLink key={path} to={path} onClick={close}>
             <Icon size={19} strokeWidth={1.85} />
             {label}
+            {path === '/notifications' && unread > 0 && (
+              <span className="unread-count" aria-label={unread + ' unread'}>
+                {unread > 99 ? '99+' : unread}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -98,10 +106,13 @@ function Navigation({ user, onUser, close }) {
 export function Workspace({ user, onUser }) {
   const drawer = useRef(null)
   const location = useLocation()
+  // # A single poll keeps the desktop badge, mobile drawer and inbox in sync.
+  const inbox = useReport('notifications', onUser)
+  const unread = inbox.data?.unread
   return (
     <div className="workspace">
       <aside className="desktop-nav">
-        <Navigation user={user} onUser={onUser} />
+        <Navigation user={user} onUser={onUser} unread={unread} />
       </aside>
       <div className="mobile-bar">
         <Wordmark />
@@ -122,10 +133,15 @@ export function Workspace({ user, onUser }) {
           if (event.target === event.currentTarget) drawer.current.close()
         }}
       >
-        <Navigation user={user} onUser={onUser} close={() => drawer.current.close()} />
+        <Navigation
+          user={user}
+          onUser={onUser}
+          unread={unread}
+          close={() => drawer.current.close()}
+        />
       </dialog>
       <div className="workspace-body">
-        <Outlet />
+        <Outlet context={inbox} />
       </div>
     </div>
   )

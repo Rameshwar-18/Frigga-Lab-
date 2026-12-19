@@ -15,7 +15,7 @@
     "build": "npm run build -w client",
     "start": "npm start -w server",
     "test": "npm test --workspaces --if-present",
-    "test:worker": "node --test server/integration/monitoring.mjs",
+    "test:worker": "node --test server/integration/monitoring.mjs server/integration/alerts.mjs",
     "db:check": "npm run db:check -w server",
     "lint": "eslint .",
     "format": "prettier --write .",

@@ -40,7 +40,7 @@ export function failureReason(check) {
 export async function recordTransition(Incident, monitorId, event, check, session) {
   if (!event) return
   if (event.type === 'opened') {
-    await Incident.create(
+    const [opened] = await Incident.create(
       [
         {
           monitorId,
@@ -52,16 +52,17 @@ export async function recordTransition(Incident, monitorId, event, check, sessio
       ],
       { session },
     )
+    return opened
   } else if (event.type === 'resolved') {
-    await closeIncident(Incident, monitorId, new Date(event.endedAt), session)
+    return closeIncident(Incident, monitorId, new Date(event.endedAt), session)
   }
 }
 
 // # Closing only an open row makes repeated pauses safe. A stop is never a recovery.
 export function closeIncident(Incident, monitorId, endedAt, session, interruptedBy = null) {
-  return Incident.updateOne(
+  return Incident.findOneAndUpdate(
     { monitorId, outcome: 'open' },
     { $set: { outcome: interruptedBy ? 'interrupted' : 'resolved', endedAt, interruptedBy } },
-    { session, runValidators: true },
+    { session, runValidators: true, returnDocument: 'after' },
   )
 }

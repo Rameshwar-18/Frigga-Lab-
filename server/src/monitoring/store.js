@@ -6,7 +6,7 @@ const leaseMs = 30000
 
 // # Claim the oldest eligible monitor in one atomic operation. An expired
 // lease allows a different worker to take over after a crash.
-export function workerStore(database, Monitor, Check, targetIds, Incident) {
+export function workerStore(database, Monitor, Check, targetIds, Incident, alerts) {
   async function claim(now) {
     return Monitor.findOneAndUpdate(
       {
@@ -41,7 +41,9 @@ export function workerStore(database, Monitor, Check, targetIds, Incident) {
       )
       if (!write.matchedCount) return false
       // # An invalid or duplicate sample must also roll back the incident change.
-      await recordTransition(Incident, job._id, incident, update.lastCheck, session)
+      const changed = await recordTransition(Incident, job._id, incident, update.lastCheck, session)
+      // # Only confirmed openings and observed recoveries create notifications.
+      if (changed) await alerts.enqueue(job, changed, incident.type, session)
       await Check.create([{ monitorId: job._id, ...update.lastCheck }], { session })
       return true
     })
