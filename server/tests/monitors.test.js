@@ -98,6 +98,7 @@ test('a second user cannot list, read, edit, pause or archive the first user’s
   const path = root + '/' + created.body.monitor.id
   await b.get(root).expect(200, { monitors: [] })
   await b.get(path).expect(404)
+  await b.get(path + '/checks').expect(404)
   await b.patch(path).send({ name: 'Other' }).expect(404)
   await b.patch(path).send({ enabled: false }).expect(404)
   await b.delete(path).expect(404)

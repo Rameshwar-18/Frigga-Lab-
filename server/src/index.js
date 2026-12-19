@@ -5,6 +5,7 @@ import { readTargets } from './config/targets.js'
 import { connectDatabase } from './config/database.js'
 import { createAccounts } from './modules/auth/accounts.js'
 import { createMonitorModel } from './modules/monitors/model.js'
+import { createCheckModel } from './modules/monitors/checks.js'
 
 // # Connect before serving requests when MongoDB is configured
 const config = readConfig(process.env)
@@ -16,11 +17,13 @@ const clientDir = fileURLToPath(new URL('../../client/dist/', import.meta.url))
 // # The database-free preview exposes service health, but cannot sign users in
 const accounts = database ? await createAccounts(database) : undefined
 const Monitor = database ? await createMonitorModel(database) : undefined
+const Check = database ? await createCheckModel(database) : undefined
 const app = createApp({
   clientDir,
   database,
   accounts,
   Monitor,
+  Check,
   targets,
   secret: SESSION_SECRET,
   secure: NODE_ENV === 'production',

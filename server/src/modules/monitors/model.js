@@ -1,4 +1,5 @@
 import { Schema } from 'mongoose'
+import { resultFields } from './checks.js'
 
 // # Store the endpoint ID separately from the editable monitor name
 const monitorSchema = new Schema(
@@ -17,6 +18,10 @@ const monitorSchema = new Schema(
       firstFailureAt: Number,
     },
     nextCheckAt: { type: Date, default: null },
+    // # The worker owns a short lease. Keep the last result for fast dashboard reads.
+    leaseToken: String,
+    leaseUntil: Date,
+    lastCheck: { type: new Schema(resultFields, { _id: false }), default: null },
     archivedAt: { type: Date, default: null },
     revision: { type: Number, required: true, default: 0 },
   },

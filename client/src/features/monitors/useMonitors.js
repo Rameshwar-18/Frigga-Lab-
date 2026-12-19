@@ -8,6 +8,7 @@ export function useMonitors(onUser) {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  const [refreshFailed, setRefreshFailed] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -24,7 +25,41 @@ export function useMonitors(onUser) {
     return () => controller.abort()
   }, [attempt, onUser])
 
+  // # Poll saved results only while this page is visible. The worker runs
+  // separately, so closing a tab never cancels a scheduled check.
+  const ready = Boolean(data)
+  useEffect(() => {
+    if (!ready || busy) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let pending = false
+    async function refresh() {
+      if (document.hidden || pending) return
+      pending = true
+      try {
+        const { monitors } = await apiRequest('monitors', { signal })
+        if (signal.aborted) return
+        setData((current) => current && { ...current, monitors })
+        setRefreshFailed(false)
+      } catch (error) {
+        if (signal.aborted) return
+        if (error.code === 'SIGN_IN_REQUIRED') onUser(null)
+        else setRefreshFailed(true)
+      } finally {
+        pending = false
+      }
+    }
+    const timer = setInterval(refresh, 15000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [ready, busy, onUser])
+
   function reload() {
+    setRefreshFailed(false)
     setProblem('')
     setData(null)
     setAttempt((count) => count + 1)
@@ -65,5 +100,5 @@ export function useMonitors(onUser) {
       setBusy(false)
     }
   }
-  return { data, problem, reload, busy, feedback, setFeedback, save }
+  return { data, problem, reload, busy, feedback, setFeedback, save, refreshFailed }
 }

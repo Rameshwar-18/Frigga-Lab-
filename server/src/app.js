@@ -12,6 +12,7 @@ export function createApp({
   database,
   accounts,
   Monitor,
+  Check,
   targets = [],
   secret,
   secure = false,
@@ -49,7 +50,7 @@ export function createApp({
     app.use('/api/v1/auth', authRouter(accounts.users))
     if (Monitor) {
       app.use(monitorPaths, requireUser(accounts.users))
-      app.use('/api/v1', monitorRouter(Monitor, targets))
+      app.use('/api/v1', monitorRouter(Monitor, targets, Check))
     }
   } else {
     app.use(privatePaths, (_req, res) => {

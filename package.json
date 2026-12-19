@@ -10,10 +10,12 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "dev": "concurrently --kill-others --names api,web \"npm run dev -w server\" \"npm run dev -w client\"",
+    "dev": "concurrently --kill-others-on-fail --names api,web,worker \"npm run dev -w server\" \"npm run dev -w client\" \"npm run worker:dev -w server\"",
+    "worker": "npm run worker -w server",
     "build": "npm run build -w client",
     "start": "npm start -w server",
     "test": "npm test --workspaces --if-present",
+    "test:worker": "node --test server/integration/monitoring.mjs",
     "db:check": "npm run db:check -w server",
     "lint": "eslint .",
     "format": "prettier --write .",

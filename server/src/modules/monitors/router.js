@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { validate } from '../../middleware/validate.js'
 import { monitorChanges, newMonitor } from './lifecycle.js'
+import { timeoutMs } from '../../monitoring/probe.js'
 
 // # Only explicitly editable fields can reach a database write
 const settings = {
@@ -18,7 +19,17 @@ function fail(res, status, code, message) {
   return res.status(status).json({ error: { code, message } })
 }
 
-export function monitorRouter(Monitor, targets) {
+// # Keep the last result visible, but don't present old observations as current.
+export function displayStatus(monitor, now = Date.now()) {
+  const { enabled, lastCheck, nextCheckAt, intervalSec, state } = monitor
+  if (!enabled) return 'paused'
+  const reference = lastCheck?.checkedAt ?? nextCheckAt
+  if (!reference || now - reference > intervalSec * 2000 + timeoutMs) return 'stale'
+  if (lastCheck?.outcome === 'missed') return 'unknown'
+  return state.status
+}
+
+export function monitorRouter(Monitor, targets, Check) {
   const router = Router()
   const catalog = targets.map(({ id, label }) => ({ id, label }))
   const approved = new Set(catalog.map(({ id }) => id))
@@ -27,8 +38,20 @@ export function monitorRouter(Monitor, targets) {
   function owned(req) {
     return { ownerId: req.user.id, archivedAt: null }
   }
-  function view({ id, name, targetId, intervalSec, enabled, state, revision, createdAt }) {
-    return { id, name, targetId, intervalSec, enabled, status: state.status, revision, createdAt }
+  function view(monitor) {
+    const { id, name, targetId, intervalSec, enabled, revision, createdAt, lastCheck } = monitor
+    const status = enabled && !approved.has(targetId) ? 'unknown' : displayStatus(monitor)
+    return {
+      id,
+      name,
+      targetId,
+      intervalSec,
+      enabled,
+      status,
+      revision,
+      createdAt,
+      lastCheck: lastCheck ?? null,
+    }
   }
 
   router.get('/targets', (_req, res) => res.json({ targets: catalog }))
@@ -64,6 +87,16 @@ export function monitorRouter(Monitor, targets) {
     res.set('ETag', `"${req.monitor.revision}"`).json({ monitor: view(req.monitor) })
   })
 
+  // # The parameter middleware already checked this monitor's owner and archive state.
+  router.get('/monitors/:id/checks', async (req, res) => {
+    const checks = await Check.find({ monitorId: req.monitor.id })
+      .sort({ checkedAt: -1 })
+      .limit(20)
+      .select('scheduledAt checkedAt outcome httpStatus latencyMs errorCode -_id')
+      .lean()
+    res.json({ checks })
+  })
+
   // # Match the displayed revision and recheck ownership atomically at write time
   async function save(req, res) {
     const archive = req.method === 'DELETE'
@@ -78,7 +111,7 @@ export function monitorRouter(Monitor, targets) {
     const changes = monitorChanges(current, archive ? {} : req.body, new Date(), archive)
     const updated = await Monitor.findOneAndUpdate(
       { ...owned(req), _id: current.id, revision: current.revision },
-      { $set: changes, $inc: { revision: 1 } },
+      { $set: changes, $inc: { revision: 1 }, $unset: { leaseToken: 1, leaseUntil: 1 } },
       { returnDocument: 'after', runValidators: true },
     )
     if (!updated) return conflict()

@@ -29,11 +29,7 @@ const fullDate = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
   year: 'numeric',
 })
-const shortDate = new Intl.DateTimeFormat(undefined, {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-})
+const checkTime = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' })
 
 // # Both pages read the same API and share the monitor actions
 export function MonitorsPage({ overview = false, onUser }) {
@@ -97,7 +93,8 @@ function MonitorWorkspace({ model, overview, title }) {
 
   function show(action, monitor, target) {
     setFeedback(null)
-    setDialog(action ? { action, monitor, target } : null)
+    // Preserve the endpoint choices while the open form is being filled.
+    setDialog(action ? { action, monitor, target, available } : null)
   }
 
   async function submit(fields) {
@@ -213,7 +210,7 @@ function MonitorWorkspace({ model, overview, title }) {
                   <th>Monitor</th>
                   <th>Status</th>
                   <th>Interval</th>
-                  <th className="created">Added</th>
+                  <th className="created">Last check</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -244,16 +241,27 @@ function MonitorWorkspace({ model, overview, title }) {
           )}
         </section>
       )}
-      {monitors.some((m) => m.status === 'pending') && (
+      {model.refreshFailed ? (
+        <p role="alert" className="schedule-note">
+          <Info size={15} />
+          Unable to refresh. Showing the last saved results.
+        </p>
+      ) : monitors.some((m) => ['stale', 'unknown'].includes(m.status)) ? (
         <p className="schedule-note">
           <Info size={15} />
-          Scheduled checks are not running yet. Pending monitors have no results.
+          Some checks are overdue or unavailable. Check the worker and endpoint settings.
         </p>
+      ) : (
+        monitors.some((m) => m.status === 'pending') && (
+          <p className="schedule-note">
+            <Info size={15} />
+            Waiting for the first result. This list refreshes every 15 seconds.
+          </p>
+        )
       )}
       {dialog && (
         <MonitorDialog
           {...dialog}
-          available={available}
           label={labels.get(dialog.monitor?.targetId)}
           busy={busy}
           error={feedback?.message}
@@ -311,9 +319,28 @@ function EndpointList({ available, show }) {
   )
 }
 
+// # Response times end when headers arrive. Timeouts and DNS failures have no HTTP status.
+function CheckSummary({ check }) {
+  if (!check) return <span className="check-summary">No results yet</span>
+  const at = new Date(check.checkedAt)
+  const when =
+    at.toDateString() === new Date().toDateString() ? checkTime.format(at) : at.toLocaleDateString()
+  return (
+    <span className="check-summary">
+      <span>
+        {check.httpStatus ? 'HTTP ' + check.httpStatus : check.errorCode}
+        {check.latencyMs != null && ' · ' + check.latencyMs + ' ms'}
+      </span>
+      <time dateTime={check.checkedAt} title={at.toLocaleString()}>
+        {when}
+      </time>
+    </span>
+  )
+}
+
 // # Render only saved data. Pausing a monitor does not indicate an outage.
 function MonitorRow({ monitor, label, busy, show, toggle }) {
-  const { name, enabled, intervalSec, status, createdAt, targetId } = monitor
+  const { name, enabled, intervalSec, status, lastCheck, targetId } = monitor
   const action = enabled ? 'Pause' : 'Resume'
   const ToggleIcon = enabled ? Pause : Play
   return (
@@ -324,6 +351,7 @@ function MonitorRow({ monitor, label, busy, show, toggle }) {
           <div>
             <strong>{name}</strong>
             <p>{label ?? 'Endpoint unavailable'}</p>
+            <CheckSummary check={lastCheck} />
           </div>
         </div>
       </th>
@@ -337,7 +365,7 @@ function MonitorRow({ monitor, label, busy, show, toggle }) {
         </span>
       </td>
       <td className="created">
-        <time dateTime={createdAt}>{shortDate.format(new Date(createdAt))}</time>
+        <CheckSummary check={lastCheck} />
       </td>
       <td>
         <div className="monitor-actions">

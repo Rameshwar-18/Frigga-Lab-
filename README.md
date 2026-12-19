@@ -1,6 +1,6 @@
 # PulseWatch
 
-PulseWatch is a website and API monitoring project built with MongoDB, Express, React and Node.js. Signed-in users can manage a private list of monitors, change their display name or password and check the API and database connection. The dashboard saves schedules in MongoDB. The background checker is still planned, so enabled monitors stay pending and there are no uptime or latency measurements yet.
+PulseWatch checks websites and APIs on a schedule and shows each signed-in user their own results. A Node.js worker checks approved endpoints every one or five minutes, even with the browser closed. MongoDB stores the schedule and results, Express serves the API, and React shows the latest HTTP status, response time and check time.
 
 The [build plan](docs/pulsewatch-build-plan.md) covers the first release, architecture, API, data model and test cases.
 
@@ -18,7 +18,7 @@ Open [Create account](http://localhost:5173/register) or [Sign in](http://localh
 ## Connect MongoDB Atlas
 
 1. Create an Atlas cluster. Give a dedicated [database user](https://www.mongodb.com/docs/atlas/security-add-mongodb-users/) the specific privilege `readWrite` on the `pulsewatch` database for that cluster.
-2. Add the machine running Express to the project [IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/). If your public IP changes, update the entry and remove obsolete addresses.
+2. Add the public IPs of the machines running Express and the worker to the project [IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/). If your public IP changes, update the entry and remove obsolete addresses.
 3. If `server/.env` does not exist, copy [server/.env.example](server/.env.example) to that path. Set `MONGODB_URI` to the Node.js driver URI from Atlas with the database username and percent-encoded password. Keep the credentials local. Never put the URI in React, Git, screenshots or a `VITE_` variable.
 4. Generate a random signing key once with the command below. Save the output as `SESSION_SECRET` in `server/.env`. A configured database requires a key of at least 32 characters. Keep this value private and consistent across restarts and app instances. Replacing it invalidates existing sessions.
 
@@ -66,9 +66,11 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 
 | Command from the root | Purpose |
 | --- | --- |
-| `npm run dev` | Start the Vite client and Express API with automatic reload |
+| `npm run dev` | Start the Vite client, Express API and monitoring worker with automatic reload |
+| `npm run worker` | Run just the background worker using the server configuration |
 | `npm run dev -w client` or `npm run dev -w server` | Run only one workspace |
 | `npm test` | Run offline account, monitor, API, database and incident tests with Node's test runner |
+| `npm run test:worker` | Start a temporary local MongoDB replica set, a loopback HTTP endpoint and the actual worker. The first run downloads MongoDB. Two scheduled checks take about a minute. No Atlas credentials are needed. |
 | `npm run db:check` | Verify live MongoDB read and write permissions |
 | `npm run lint` | Check JavaScript and JSX with ESLint |
 | `npm run format:check` | Verify formatting without editing files |
@@ -78,6 +80,8 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 
 Stop the development servers before running the built app on the same port. Run `npm run build` before `npm start` and after changing the client.
 
+For continuous monitoring, run `npm start` and `npm run worker` as separate processes with the same server settings. Both need access to MongoDB. The worker uses transactions, so use Atlas or a local replica set. In production set `NODE_ENV=production` and configure at least one approved HTTPS endpoint. Keep the worker host awake and connected.
+
 ## Dashboard
 
 After sign-in, the [Dashboard](http://localhost:5173/dashboard) shows counts for all your monitors, how many are enabled or paused, and the five newest records. **Service health** reports the PulseWatch API and MongoDB readiness check, independently of your monitors. Use **Refresh dashboard** to fetch the latest counts and check both services again.
@@ -86,20 +90,28 @@ With no monitors, choose an available endpoint to prefill the setup form. Once y
 
 ## Try monitor management
 
-1. Sign in and select **Add monitor**. Enter a name, select **PulseWatch API** and choose a one-minute or five-minute interval. Save and reload to check persistence.
+1. In development, sign in and select **Add monitor**. Enter a name, select **PulseWatch API** and choose a one-minute interval. Save and wait for **Up** and an HTTP 200 result with a response time. Close the tab and leave `npm run dev` running for another minute. Reopen the list and check that the result timestamp advanced.
 2. Select **Pause**, then use the pencil button to change the name and interval. The monitor stays paused. Search for its name or select the **Paused** filter to find it.
 3. Select **Resume**. The monitor returns to pending and is due immediately. Open **Edit** in a second tab, pause in the first tab, then try to save the older edit. The app warns you and reloads the current record.
 4. Select the archive icon, then **Cancel** to keep the record. Confirming **Archive monitor** stops scheduling and removes the monitor from your list. The archived record stays in MongoDB. Adding the same endpoint again creates a separate record.
 
 ### Endpoints
 
-Development includes two local endpoints from the running Express app, **PulseWatch API** and **Database readiness**. Production excludes both. To offer other endpoints, set `PROBE_TARGETS` in `server/.env` and restart the server. Use only HTTPS endpoints you control or have permission to monitor. Replace this example with your own endpoint.
+Development includes two local endpoints from the running Express app, **PulseWatch API** and **Database readiness**. Production excludes both. To offer other endpoints, set `PROBE_TARGETS` in `server/.env` and restart both the API and worker. Use only HTTPS endpoints you control or have permission to monitor. Replace this example with your own endpoint.
 
 ```dotenv
 PROBE_TARGETS=[{"id":"store","label":"Store API","url":"https://example.com/health"}]
 ```
 
 The catalog accepts up to 50 entries. Use a stable, unique ID of up to 64 lowercase letters, digits or hyphens, starting with a letter. The `local-` prefix is reserved. Give a new destination a new ID so its history stays separate. Signed-in users see the IDs and labels. The server keeps the URLs private. Each account can have one unarchived monitor per endpoint, including paused monitors.
+
+### How scheduled checks work
+
+- The worker claims due monitors in MongoDB and runs up to five checks at once. A claim expires after 30 seconds if the worker stops. On restart the worker skips missed intervals and checks the latest due slot.
+- Each GET has a five-second deadline. Latency measures time through response headers. The worker discards the body, never follows redirects and checks resolved addresses before connecting. Only the two built-in development URLs may use HTTP on loopback.
+- A 2xx response sets **Up**. The first failure sets **Suspect**, two consecutive failures set **Down**, and one success restores **Up**. Failures include non-2xx responses, timeouts and DNS or TLS errors. A missed observation breaks an unconfirmed failure streak. **Unknown** means the worker could not evaluate a target. **Stale** means there is no fresh observation after two intervals plus five seconds.
+- A transaction saves the check and advances the schedule together. A unique index allows one saved result per monitor and scheduled time. A crash can still cause a repeated network request. Pausing, editing or archiving cancels outstanding writes for the old configuration.
+- The dashboard and monitor list refresh results every 15 seconds while visible. MongoDB expires raw check records after seven days. The monitor keeps a separate latest result for display. Historical charts, saved incident timelines and email alerts are planned.
 
 ### Monitor API
 
@@ -110,6 +122,7 @@ These routes require a signed-in session. Prefix paths with `/api/v1` and send `
 | GET /targets | List the IDs and labels of approved endpoints |
 | GET /monitors | List this account's unarchived monitors, newest first |
 | GET /monitors/:id | Return one owned monitor and its revision in the ETag header |
+| GET /monitors/:id/checks | Return the last 20 checks, newest first, with scheduled and completion times, outcome, HTTP status, latency and error code |
 | POST /monitors | Create a monitor with `name` (1–80 characters), `targetId` and numeric `intervalSec` (60 or 300) |
 | PATCH /monitors/:id | Change `name`, `intervalSec` or `enabled`. The endpoint remains fixed. |
 | DELETE /monitors/:id | Archive the monitor, clear its next check and return 204 |
@@ -128,14 +141,16 @@ client/
 server/
   src/app.js             Express application factory
   src/index.js           HTTP listener and client build location
+  src/worker.js          Monitoring process and graceful shutdown
   src/config/            Environment validation, target catalog and database connection
   scripts/               Opt-in live database check
   src/middleware/        Session checks, JSON errors and unknown routes
   src/modules/auth/      Account storage, request validation and session routes
   src/modules/monitors/  Monitor model, owner-scoped routes and schedule changes
   src/modules/health/    Liveness and database readiness endpoints
-  src/monitoring/        Incident state transitions
-  tests/                 API and incident tests
+  src/monitoring/        HTTP checks, scheduling, database claims and state changes
+  tests/                 API, probe, worker and incident tests
+  integration/           End-to-end worker test with disposable MongoDB
 docs/                    Build plan and development log
 ~~~
 

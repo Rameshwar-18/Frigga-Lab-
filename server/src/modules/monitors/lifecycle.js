@@ -17,6 +17,7 @@ export function monitorChanges(current, fields, now, archive = false) {
   if (toggled) {
     const event = enabled ? 'resume' : 'pause'
     changes.state = transition(current.state, event, now.getTime()).state
+    if (enabled) changes.lastCheck = null
   }
   if (!enabled) changes.nextCheckAt = null
   else if (toggled || (fields.intervalSec && fields.intervalSec !== current.intervalSec)) {

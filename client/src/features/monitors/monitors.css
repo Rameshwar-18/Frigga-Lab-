@@ -406,6 +406,26 @@
   color: #576966;
   background: #eef1f0;
 }
+.monitor-status.stale,
+.monitor-status.unknown {
+  background: #eef1f5;
+  color: #455671;
+}
+.check-summary {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.check-summary time {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.75rem;
+}
+.monitor-name .check-summary {
+  display: none;
+}
 .monitor-status.up {
   color: #0b6b52;
   background: #e4f6eb;
@@ -594,6 +614,10 @@
 @media (max-width: 1140px) {
   .monitor-table .created {
     display: none;
+  }
+  .monitor-name .check-summary {
+    display: grid;
+    margin-top: 0.35rem;
   }
   .dashboard-overview {
     grid-template-columns: minmax(0, 1.4fr) minmax(18.8rem, 1fr);
