@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-19 — Worker lease expiration
+
+**Task.** Check whether a worker can save a late result after its 30-second claim expires.
+
+**Code0 activity.** In Code0's Git Tree, Codex compared the [worker storage code](../server/src/monitoring/store.js) and [integration test](../server/integration/monitoring.mjs) in commit `d7b88ce`. The update checks both the claim token and its expiry. The original test replaced the token before trying the late write, so a missing expiry check could go unnoticed. This was a diff review. The Claude provider reported an expired login and supplied no suggestions.
+
+**Independent verification and outcome.** Added a test that expires the claim in a temporary MongoDB replica set and tries the write before any replacement worker takes over. The write returned false, the history stayed empty and the original token and schedule stayed unchanged. The next worker could still claim the monitor. The full `npm run test:worker` run passed.
+
 ## 2026-12-18 — Dashboard routing
 
 **Task.** Make the dashboard the signed-in home page and keep direct links working on refresh.

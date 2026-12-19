@@ -166,11 +166,12 @@ node --test server/tests/incident.test.mjs
 
 ## Development with Code0
 
-Code0's Git Tree in VS Code supported four local reviews. The [development log](docs/code0-log.md) records the checks and outcomes.
+Code0's Git Tree in VS Code supported five local reviews. The [development log](docs/code0-log.md) records the checks and outcomes.
 
 - **Incident transitions.** Comparing the tests to the paused branch revealed missing coverage for a late failure. Added tests for late results and repeated pauses.
 - **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
 - **Monitor management.** Compared ownership filters with the unique index. Two-account tests confirmed private access and showed that pausing reserves an endpoint while archiving releases it.
 - **Dashboard routing.** Compared the React sign-in destination with the Express fallback routes. Direct loads and reloads worked in the built app, and the route test confirmed that API errors still return JSON.
+- **Worker leases.** Compared the worker's write conditions with the integration test and found a missing case. A new test confirms that an expired claim cannot save a result even when no other worker has taken over.
 
 Codex assisted with implementation and tests. The Code0 activities above used its diff viewer. Code0 chat returned no usable AI suggestions in these sessions.
