@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "npm run build",
+  "outputDirectory": "client/dist",
+  "functions": {
+    "api/pulsewatch.js": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/argon2/prebuilds/linux-*/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "/api/pulsewatch" },
+    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
+  ]
+}

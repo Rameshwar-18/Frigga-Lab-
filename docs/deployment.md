@@ -1,5 +1,48 @@
 # Deploy PulseWatch
 
+## Vercel
+
+### Import the project
+
+1. Import the GitHub repository. Use the repository root (`./`) and **Other** for the framework. Leave the install command, build command and output directory at the values in [vercel.json](../vercel.json). They are `npm ci --include=dev`, `npm run build` and `client/dist`. Use Node.js 22.19 or newer.
+2. Set the following **Production** environment variables in Vercel. Keep the values out of Git, client code and build logs. Use separate credentials and data if you enable previews.
+3. In Atlas, allow the deployment's outbound IP addresses and give the database user read/write access to `pulsewatch`. Your laptop's access list entry only covers your own connection. Confirm you have a suitable egress configuration before deploying. Avoid opening the database to all IPs.
+4. Deploy. Redeploy after editing environment variables. The [Node function](../api/pulsewatch.js) sets production and proxy handling internally. It reuses one connection pool per warm instance.
+
+| Variable | Value |
+| --- | --- |
+| `MONGODB_URI` | Atlas connection string for a replica set with transactions |
+| `SESSION_SECRET` | A fresh random key, at least 32 characters |
+| `CRON_SECRET` | A different random key, at least 32 characters, for the scheduler below |
+| `MAIL_MODE` | Optional. Defaults to `preview`. For SMTP use the settings in the standalone table below. |
+| `PROBE_TARGETS` | Optional JSON array of approved targets. When omitted, the API uses the project's own health and readiness URLs from [VERCEL_PROJECT_PRODUCTION_URL](https://vercel.com/docs/environment-variables/system-environment-variables). Enable Vercel system variables or supply an explicit catalog. |
+
+Run this twice locally to generate two independent keys. Save each value directly in the corresponding secret field.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+### Schedule checks
+
+Configure a trusted scheduler that supports custom headers to send the following request every minute. Use the canonical production domain. Store the bearer token in the scheduler's secret settings and keep it out of URLs.
+
+```http
+POST /api/v1/jobs/tick HTTP/1.1
+Host: your-project.vercel.app
+Authorization: Bearer <CRON_SECRET>
+```
+
+No request body is required. A successful response includes `checks` and `mailProcessed`. Zero checks means no sample was saved on that call. The endpoint returns 401 for invalid authorization and 404 when the secret is missing, too short or identical to the session key. No schedule is enabled automatically. Verify [Vercel schedule limits](https://vercel.com/docs/schedules) before choosing a scheduling service.
+
+Each call handles up to ten due checks and one queued email. Overlapping requests use MongoDB leases. For heavier workloads, use the standalone worker with the same database and an explicit matching target catalog on both hosts, and omit `CRON_SECRET`. The local development worker cannot process a different production catalog.
+
+### Verify the deployment
+
+Run `npm run test:vercel` for a local test with disposable MongoDB. After deployment, run `npm run verify:live -- https://your-project.vercel.app` with the real domain. Register a test account, add a one-minute monitor, close the tab and confirm two distinct timestamps appear after two scheduler calls at least a minute apart. If the API returns 503, check environment variables and Atlas access. If checks stay pending, inspect the scheduler's HTTP status and the function logs.
+
+## Standalone hosting
+
 The application uses one public HTTPS origin. Express serves the built React client, browser routes and `/api/v1`. A separate Node worker runs scheduled probes and delivers queued alerts. Use a host with two long-running processes. A static site alone cannot run the worker.
 
 ## 1. Build a release
@@ -47,6 +90,18 @@ Run `npm run deploy:check` with runtime settings and the built client available.
 | --- | --- | --- |
 | Web | `npm start` | Route HTTPS traffic to Express. `GET /api/v1/health` reports process liveness. `GET /api/v1/health/ready` must return 200 with a connected database. |
 | Worker | `npm run worker` | Start one continuously running instance. Check the approved target count in the startup log. There is no public worker port. |
+
+### Check the deployed URL
+
+From a separate machine, run the following command with the final HTTPS origin. Omit paths, credentials and query parameters. The check rejects redirects, so use the canonical hostname.
+
+```sh
+npm run verify:live -- https://your-host.example
+```
+
+The [release check](../server/scripts/verify-release.js) makes read-only requests without a session. It loads the dashboard and its JavaScript and stylesheet, checks API liveness and database readiness, and expects the private monitors endpoint to reject a signed-out visitor with HTTP 401. A missing bundle, unexpected HTML fallback, cacheable API response or disconnected database fails the command. It does not create an account or exercise the worker.
+
+### Confirm sign-in and scheduling
 
 1. Open `/register` over HTTPS. Sign in and refresh the dashboard to confirm the session persists. If you see `HTTPS_REQUIRED`, check proxy forwarding and access restrictions.
 2. Add an approved monitor, close the tab, wait two intervals and reopen it. Check that the timestamps advanced. API readiness alone cannot confirm worker activity. Monitor the worker process separately and alert on stale results.

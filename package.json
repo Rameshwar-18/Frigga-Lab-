@@ -19,6 +19,8 @@
     "test:worker": "node --test server/integration/monitoring.mjs server/integration/alerts.mjs",
     "db:check": "npm run db:check -w server",
     "deploy:check": "node --env-file-if-exists=server/.env server/scripts/check-deploy.js",
+    "verify:live": "node server/scripts/verify-live.js",
+    "test:vercel": "node --test server/integration/vercel.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

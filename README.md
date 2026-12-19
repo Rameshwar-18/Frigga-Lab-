@@ -4,7 +4,7 @@ PulseWatch checks websites and APIs on a schedule and shows each signed-in user 
 
 The [build plan](docs/pulsewatch-build-plan.md) covers the first release, architecture, API, data model and test cases.
 
-[Local setup](#run-locally) · [Browser test](#test-the-full-workflow) · [Deployment guide](docs/deployment.md) · [Code0 activities](#development-with-code0)
+[Local setup](#run-locally) · [Browser test](#test-the-full-workflow) · [Deploy on Vercel](docs/deployment.md#vercel) · [Code0 activities](#development-with-code0)
 
 ## Screenshots
 
@@ -83,7 +83,9 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 | `npm run dev -w client` or `npm run dev -w server` | Run only one workspace |
 | `npm test` | Run offline account, monitor, API, database and incident tests with Node's test runner |
 | `npm run test:e2e` | Build React and run the owner and visitor workflow with Playwright and disposable MongoDB. See [browser setup](#test-the-full-workflow). |
-| `npm run deploy:check` | Check production settings and the built client before release. See the [deployment guide](docs/deployment.md). |
+| `npm run deploy:check` | Check standalone server settings and the built client before release. See the [deployment guide](docs/deployment.md). |
+| `npm run test:vercel` | Test the Vercel API handler locally with a disposable database. |
+| `npm run verify:live -- https://your-host.example` | Check the hosted dashboard, assets, API, MongoDB readiness and signed-out access. Replace the example origin with the deployed HTTPS origin. |
 | `npm run test:worker` | Start disposable MongoDB replica sets, a loopback HTTP endpoint, a local SMTP inbox and the actual monitoring worker. The first run downloads MongoDB. Two scheduled checks take about a minute. No Atlas credentials are needed. |
 | `npm run db:check` | Verify live MongoDB read and write permissions |
 | `npm run lint` | Check JavaScript and JSX with ESLint |
@@ -94,7 +96,9 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 
 Stop the development servers before running the built app on the same port. Run `npm run build` before `npm start` and after changing the client.
 
-For continuous monitoring, run `npm start` and `npm run worker` as separate processes with the same server settings. Both need access to MongoDB. The worker uses transactions, so use Atlas or a local replica set. In production set `NODE_ENV=production` and configure at least one approved HTTPS endpoint. Keep the worker host awake and connected.
+On [Vercel](docs/deployment.md#vercel), import the repository root. React builds to `client/dist` and the Node function handles `/api/v1`. Configure a scheduler to call the protected monitoring endpoint every minute. Deploying the web app alone leaves checks pending.
+
+For a standalone server, run `npm start` and `npm run worker` as separate processes with the same server settings. Both need access to MongoDB. The worker uses transactions, so use Atlas or a local replica set. In production set `NODE_ENV=production` and configure at least one approved HTTPS endpoint. Keep the worker host awake and connected.
 
 ## Test the full workflow
 

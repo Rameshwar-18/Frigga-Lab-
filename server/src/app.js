@@ -19,6 +19,7 @@ export function createApp({
   Incident,
   StatusPage,
   alerts,
+  tick,
   targets = [],
   secret,
   secure = false,
@@ -57,6 +58,8 @@ export function createApp({
   })
   app.use('/api', express.json({ limit: '32kb' }))
   app.use('/api/v1/health', healthRouter)
+  // # Scheduled jobs use a server-only bearer secret instead of a browser session.
+  if (tick) app.post('/api/v1/jobs/tick', tick)
   const statusModels = { Monitor, Check, Incident, StatusPage, targets }
   if (StatusPage) app.get('/api/v1/public/status/:slug', publicStatus(statusModels))
   if (accounts) {

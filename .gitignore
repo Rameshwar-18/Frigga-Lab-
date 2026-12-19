@@ -3,6 +3,7 @@ dist/
 coverage/
 .vite/
 .npm/
+.vercel/
 *.log
 *.local
 .env

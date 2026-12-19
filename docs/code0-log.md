@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-19 — Deployment verification
+
+**Task.** Detect incomplete deployments even when the host returns HTTP 200.
+
+**Code0 activity.** Codex reviewed the [release check](../server/scripts/verify-release.js) in the Code0 Git Tree diff viewer in VS Code. The review focused on bundle responses, database readiness and the check for a private route. It also exposed a loose substring match for the cache policy.
+
+**Independent verification and outcome.** Changed the check to match a complete cache directive. Added [tests](../server/tests/release.test.js) for an HTML fallback, an unavailable database, a public monitor response and invalid cache directives. The command passed against the built application on loopback HTTPS with a disposable MongoDB replica set. This local result does not establish public availability.
+
 ## 2026-12-19 — Monitor filters after a failed refresh
 
 **Task.** Keep the active filter and search while the monitor list reloads.

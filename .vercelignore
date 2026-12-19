@@ -1,0 +1,10 @@
+# Keep local secrets, generated files and test fixtures out of CLI uploads.
+**/.env
+**/.env.*
+**/node_modules/
+**/coverage/
+client/dist/
+server/integration/
+server/tests/
+docs/
+*.log
