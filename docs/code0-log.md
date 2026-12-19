@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-19 — Monitor filters after a failed refresh
+
+**Task.** Keep the active filter and search while the monitor list reloads.
+
+**Code0 activity.** Codex compared the staged [monitor view](../client/src/features/monitors/MonitorsPage.jsx) and [browser test](../server/integration/browser.mjs) in the Code0 Git Tree diff viewer in VS Code. The initial test retried a failed request before setting any filters. That left the combination of a failed refresh and an active search untested. The chat panel still showed an expired Claude login.
+
+**Independent verification and outcome.** Chrome reproduced the original issue. A refresh replaced the expected search value `Checkout` with an empty string. Moving the filter state above the loading view preserved both the search and the Paused selection. The revised test interrupts a filtered refresh, retries it, checks both controls and resumes the monitor.
+
 ## 2026-12-19 — Public page privacy
 
 **Task.** Check what visitors can learn about a monitor and what happens when its owner archives it.

@@ -15,8 +15,10 @@
     "build": "npm run build -w client",
     "start": "npm start -w server",
     "test": "npm test --workspaces --if-present",
+    "test:e2e": "npm run build && node --test server/integration/browser.mjs",
     "test:worker": "node --test server/integration/monitoring.mjs server/integration/alerts.mjs",
     "db:check": "npm run db:check -w server",
+    "deploy:check": "node --env-file-if-exists=server/.env server/scripts/check-deploy.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -27,6 +29,7 @@
     "eslint": "^10.0.0",
     "eslint-plugin-react-hooks": "^7.0.1",
     "globals": "^17.0.0",
+    "playwright": "1.65.1",
     "prettier": "^3.8.0"
   }
 }

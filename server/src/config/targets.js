@@ -29,6 +29,10 @@ export function readTargets({ PROBE_TARGETS, NODE_ENV, PORT }) {
     throw new Error('Each PROBE_TARGETS entry needs a unique ID.')
   }
 
+  // # Both production processes must agree on a usable target catalog.
+  if (NODE_ENV === 'production' && !targets.length)
+    throw new Error('Production requires at least one HTTPS endpoint in PROBE_TARGETS.')
+
   // # Use the running app's health routes for local development only
   if (NODE_ENV === 'development') {
     const health = `http://127.0.0.1:${PORT}/api/v1/health`

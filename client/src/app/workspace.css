@@ -19,6 +19,26 @@
 .workspace a:hover {
   text-decoration: none;
 }
+.skip-nav {
+  position: fixed;
+  z-index: 10;
+  top: 1rem;
+  left: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: white;
+  transform: translateY(-200%);
+}
+.skip-nav:focus {
+  transform: none;
+}
+.workspace-body:focus-visible {
+  outline-offset: -3px;
+}
+.sidebar :focus-visible,
+.mobile-bar :focus-visible {
+  outline-color: #9bf7c0;
+}
 .workspace-body {
   min-width: 0;
   width: min(100%, 82rem);

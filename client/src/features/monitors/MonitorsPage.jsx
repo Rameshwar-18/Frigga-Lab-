@@ -35,12 +35,21 @@ const checkTime = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' })
 // # Both pages read the same API and share the monitor actions
 export function MonitorsPage({ overview = false, onUser }) {
   const model = useMonitors(onUser)
+  // # Keep filters above the temporary loading view. Refreshing the data
+  // unmounts the table and its dialog, but should preserve the user's search.
+  const [filters, setFilters] = useState({ filter: 'All', search: '' })
   const title = overview ? 'Dashboard' : 'Monitors'
   return (
     <main className="monitors">
       <title>{title + ' · PulseWatch'}</title>
       {model.data ? (
-        <MonitorWorkspace model={model} overview={overview} title={title} />
+        <MonitorWorkspace
+          model={model}
+          overview={overview}
+          title={title}
+          filters={filters}
+          setFilters={setFilters}
+        />
       ) : (
         <>
           <h1>{title}</h1>
@@ -62,7 +71,7 @@ export function MonitorsPage({ overview = false, onUser }) {
   )
 }
 
-function MonitorWorkspace({ model, overview, title }) {
+function MonitorWorkspace({ model, overview, title, filters, setFilters }) {
   const {
     data: { targets, monitors },
     save,
@@ -71,8 +80,7 @@ function MonitorWorkspace({ model, overview, title }) {
     setFeedback,
     reload,
   } = model
-  const [filter, setFilter] = useState('All')
-  const [search, setSearch] = useState('')
+  const { filter, search } = filters
   const [dialog, setDialog] = useState(null)
   const labels = new Map(targets.map(({ id, label }) => [id, label]))
   const available = targets.filter((target) => !monitors.some((m) => m.targetId === target.id))
@@ -88,8 +96,7 @@ function MonitorWorkspace({ model, overview, title }) {
 
   function changeFilters(nextFilter, nextSearch) {
     setFeedback(null)
-    setFilter(nextFilter)
-    setSearch(nextSearch)
+    setFilters({ filter: nextFilter, search: nextSearch })
   }
 
   function show(action, monitor, target) {
@@ -106,8 +113,7 @@ function MonitorWorkspace({ model, overview, title }) {
     }
     if (await save(dialog.monitor, fields, messages[dialog.action])) {
       if (dialog.action === 'add') {
-        setSearch('')
-        setFilter('All')
+        setFilters({ filter: 'All', search: '' })
       }
       setDialog(null)
     }

@@ -23,6 +23,8 @@ function Timestamp({ value }) {
 // # Show the full elapsed interval, even when the incident began before the chart.
 function duration(ms) {
   const seconds = Math.floor(ms / 1000)
+  if (seconds < 1) return 'Under 1s'
+  if (seconds < 60) return seconds + 's'
   const minutes = Math.floor(seconds / 60)
   const hours = Math.floor(minutes / 60)
   if (hours >= 24) return Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h'

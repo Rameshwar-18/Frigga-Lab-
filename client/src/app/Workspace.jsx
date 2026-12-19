@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Activity,
@@ -107,12 +107,17 @@ function Navigation({ user, onUser, close, unread }) {
 // # Route changes close the native drawer, including back and forward navigation
 export function Workspace({ user, onUser }) {
   const drawer = useRef(null)
+  const [openKey, setOpenKey] = useState(null)
   const location = useLocation()
   // # A single poll keeps the desktop badge, mobile drawer and inbox in sync.
   const inbox = useReport('notifications', onUser)
   const unread = inbox.data?.unread
   return (
     <div className="workspace">
+      {/* # Keyboard users can skip the sidebar on every workspace route. */}
+      <a className="skip-nav" href="#workspace-content">
+        Skip to content
+      </a>
       <aside className="desktop-nav">
         <Navigation user={user} onUser={onUser} unread={unread} />
       </aside>
@@ -121,13 +126,20 @@ export function Workspace({ user, onUser }) {
         <button
           aria-label="Open navigation"
           aria-haspopup="dialog"
-          onClick={() => drawer.current.showModal()}
+          aria-expanded={openKey === location.key}
+          aria-controls="workspace-menu"
+          onClick={() => {
+            drawer.current.showModal()
+            setOpenKey(location.key)
+          }}
         >
           <Menu size={23} />
         </button>
       </div>
       <dialog
         key={location.key}
+        id="workspace-menu"
+        onClose={() => setOpenKey(null)}
         className="nav-drawer"
         ref={drawer}
         aria-label="Workspace navigation"
@@ -142,7 +154,7 @@ export function Workspace({ user, onUser }) {
           close={() => drawer.current.close()}
         />
       </dialog>
-      <div className="workspace-body">
+      <div className="workspace-body" id="workspace-content" tabIndex={-1}>
         <Outlet context={inbox} />
       </div>
     </div>

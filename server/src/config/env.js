@@ -19,6 +19,10 @@ const schema = z.object({
 
 export function readConfig(env) {
   const config = schema.parse(env)
+  // # Keep the database-free health demo local. A production API with no
+  // database would appear alive while every account request failed.
+  if (config.NODE_ENV === 'production' && !config.MONGODB_URI)
+    throw new Error('Production requires MONGODB_URI.')
   // # Never start with a predictable fallback signing key
   if (config.MONGODB_URI && config.SESSION_SECRET.trim().length < 32) {
     throw new Error('Set SESSION_SECRET to a random key of at least 32 characters in server/.env.')

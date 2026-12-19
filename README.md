@@ -4,6 +4,18 @@ PulseWatch checks websites and APIs on a schedule and shows each signed-in user 
 
 The [build plan](docs/pulsewatch-build-plan.md) covers the first release, architecture, API, data model and test cases.
 
+[Local setup](#run-locally) · [Browser test](#test-the-full-workflow) · [Deployment guide](docs/deployment.md) · [Code0 activities](#development-with-code0)
+
+## Screenshots
+
+These screenshots use a disposable demo account and an accelerated local HTTP fixture. The private monitor **Checkout API** appears as **Payments** on the public page.
+
+![PulseWatch dashboard showing a successful scheduled check and API and database readiness](docs/screenshots/dashboard.png)
+
+| Mobile monitor filters | Public page after recovery |
+| --- | --- |
+| ![Paused monitor with the Checkout search retained](docs/screenshots/monitors.png) | ![Payments operational with a resolved incident](docs/screenshots/public.png) |
+
 ## Run locally
 
 Use Node.js 22.19.0 or newer and npm 10 or newer. For accounts, configure [MongoDB and a session key](#connect-mongodb-atlas) before starting the servers. You can preview the service health page without credentials. Run these commands from the repository root.
@@ -70,6 +82,8 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 | `npm run worker` | Run just the background worker using the server configuration |
 | `npm run dev -w client` or `npm run dev -w server` | Run only one workspace |
 | `npm test` | Run offline account, monitor, API, database and incident tests with Node's test runner |
+| `npm run test:e2e` | Build React and run the owner and visitor workflow with Playwright and disposable MongoDB. See [browser setup](#test-the-full-workflow). |
+| `npm run deploy:check` | Check production settings and the built client before release. See the [deployment guide](docs/deployment.md). |
 | `npm run test:worker` | Start disposable MongoDB replica sets, a loopback HTTP endpoint, a local SMTP inbox and the actual monitoring worker. The first run downloads MongoDB. Two scheduled checks take about a minute. No Atlas credentials are needed. |
 | `npm run db:check` | Verify live MongoDB read and write permissions |
 | `npm run lint` | Check JavaScript and JSX with ESLint |
@@ -81,6 +95,26 @@ For deployment, serve the built app and API on one HTTPS origin and set `NODE_EN
 Stop the development servers before running the built app on the same port. Run `npm run build` before `npm start` and after changing the client.
 
 For continuous monitoring, run `npm start` and `npm run worker` as separate processes with the same server settings. Both need access to MongoDB. The worker uses transactions, so use Atlas or a local replica set. In production set `NODE_ENV=production` and configure at least one approved HTTPS endpoint. Keep the worker host awake and connected.
+
+## Test the full workflow
+
+After `npm ci`, run these commands from the repository root.
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+If Chrome is already installed, you can skip the browser download by setting `PW_CHANNEL=chrome` before the test. In PowerShell use `$env:PW_CHANNEL = 'chrome'`. Set `PW_SCREENSHOTS=1` to write optional images to the ignored `coverage/review/` directory.
+
+The [browser test](server/integration/browser.mjs) starts Express, a temporary MongoDB replica set and a loopback HTTP service. The first run may download MongoDB. No Atlas, SMTP credentials or running development servers are required.
+
+1. Register, sign out, sign in, validate a monitor name and create a monitor. Reload to verify the saved result.
+2. Use the mobile menu from the keyboard, preview a private page, save a draft and publish it. A second browser context checks visibility without a login.
+3. Run a 200, two 503s and a 200 through the real probe and database transaction. Verify one incident, both notifications, recovery and withdrawal of the public page. The [fixture](server/integration/site.mjs) advances each due time for speed. Use `npm run test:worker` for wall-clock scheduling.
+4. Pause a monitor and filter the list. Interrupt a refresh, retry it and confirm the search and filter survive. Resume and archive the monitor.
+
+The test checks for horizontal overflow on seven screens at 320, 390 and 1280 pixels. The dashboard also runs at 768, 820, 1024 and 1440 pixels. These checks use Chromium layout sizes and do not cover every browser or physical device.
 
 ## Dashboard
 
@@ -253,7 +287,7 @@ Five examples from Code0's Git Tree in VS Code are summarized below. The [develo
 - **Incident transitions and history.** Comparing the tests with the pause rules and history query revealed missing coverage for late failures and incidents spanning the start of a chart. Added tests for both, including recovery exactly at the boundary.
 - **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
 - **Monitor management and public visibility.** Compared ownership filters with the unique index and reviewed the public report against its tests. Two-account checks confirmed that pausing reserves an endpoint and archiving releases it. Added exact field checks for public responses and verified that archived services disappear.
-- **Uptime analytics.** Compared the daily aggregation with the database test. Added coverage for more than 20 checks so the recent history limit cannot silently change the reported success rate.
+- **Monitor filters and browser testing.** Compared the React loading state with the browser test in Git Tree. Reproduced a refresh clearing the search and moved the filters above the loading view. Tested that both values survive a failed refresh and retry.
 - **Worker leases and email retries.** Compared the worker and email jobs against the integration tests. Added checks for expired leases, all three retry delays, the four-attempt limit and permanent mail refusals.
 
 Codex assisted with implementation and tests. The Code0 activities above used its diff viewer. Code0 chat returned no usable AI suggestions in these sessions.

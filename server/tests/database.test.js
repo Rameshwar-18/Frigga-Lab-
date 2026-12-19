@@ -11,6 +11,10 @@ test('a missing URI allows local API-only development', () => {
   assert.equal(readConfig({ MONGODB_URI: '  ' }).MONGODB_URI, '')
 })
 
+test('production requires a database before it can advertise a live API', () => {
+  assert.throws(() => readConfig({ NODE_ENV: 'production' }), /MONGODB_URI/)
+})
+
 test('accept Atlas and local URIs, rejecting invalid settings without revealing a password', () => {
   for (const uri of ['mongodb+srv://demo.example.net/', 'mongodb://localhost:27017']) {
     assert.equal(readConfig({ MONGODB_URI: uri, SESSION_SECRET: 'a'.repeat(48) }).MONGODB_URI, uri)

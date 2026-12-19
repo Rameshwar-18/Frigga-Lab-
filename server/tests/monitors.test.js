@@ -58,6 +58,7 @@ function setup() {
 test('production excludes local endpoints and rejects malformed, duplicate or reserved targets', () => {
   const config = { PROBE_TARGETS: JSON.stringify(targets), NODE_ENV: 'production', PORT: 4123 }
   assert.deepEqual(readTargets(config), targets)
+  assert.throws(() => readTargets({ ...config, PROBE_TARGETS: '[]' }), /PROBE_TARGETS/)
   assert.equal(
     readTargets({ ...config, NODE_ENV: 'development' })[0].url,
     'http://127.0.0.1:4123/api/v1/health',

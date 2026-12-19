@@ -60,8 +60,8 @@
 }
 .public-heading button {
   justify-content: center;
-  width: 40px;
-  min-height: 40px;
+  width: 44px;
+  min-height: 44px;
   border-radius: 10px;
   background: white;
   border: 1px solid var(--border);

@@ -686,10 +686,26 @@
     width: 100%;
   }
   .monitor-tools [role='group'] {
-    justify-content: space-between;
+    /* # Keep every filter equally easy to tap, including the short All label. */
+    display: grid;
+    grid-template-columns: 0.8fr 1.1fr 1.1fr;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 11px;
+    background: #edf3f0;
   }
   .monitor-tools button {
+    justify-content: center;
+    min-height: 44px;
     gap: 0.35rem;
+  }
+  .monitor-tools button[aria-pressed='true'] {
+    background: white;
+    box-shadow: 0 1px 4px #103f3626;
+  }
+  .monitor-tools input,
+  .monitor-dialog :is(input, select) {
+    font-size: 1rem;
   }
   .monitor-table,
   .monitor-table tbody {
@@ -705,7 +721,7 @@
   .monitor-table tbody tr {
     display: grid;
     /* Names and actions each span two tracks on opposite rows. */
-    grid-template-columns: minmax(0, 1fr) 2rem 5.5rem;
+    grid-template-columns: minmax(0, 1fr) 3rem 5.75rem;
     align-items: center;
     gap: 0.5rem;
     padding: 1rem var(--panel-pad) 0.65rem;
@@ -725,10 +741,30 @@
   }
   .monitor-table tbody tr td:nth-child(2) {
     text-align: right;
+    align-self: start;
+  }
+  .monitor-name .check-summary {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.6rem;
+    align-items: baseline;
+    margin-top: 0.55rem;
+  }
+  .monitor-actions {
+    margin-right: 0;
+    gap: 0.35rem;
   }
   .monitor-actions .icon-action {
     width: 44px;
     min-height: 44px;
+    background: #f4f8f6;
+    border: 1px solid #e3ece8;
+  }
+  .monitor-actions .icon-action:hover {
+    background: #e1f5eb;
+  }
+  .monitor-actions .archive:hover {
+    background: #fff0ed;
   }
   .monitor-name {
     gap: 0.65rem;
