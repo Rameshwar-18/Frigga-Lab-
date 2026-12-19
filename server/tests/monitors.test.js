@@ -34,7 +34,7 @@ function setup() {
       return Object.assign(row, $set, { revision: row.revision + $inc.revision })
     },
   }
-  const { browser, app } = fixture({ Monitor, targets })
+  const { browser, app } = fixture({ Monitor, targets, Check: { aggregate: async () => [] } })
   async function account(name = 'Alex') {
     const client = browser()
     await client
@@ -91,7 +91,7 @@ test('private routes require a session and exclude URLs and ownership from respo
 })
 
 test('a second user cannot list, read, edit, pause or archive the first user’s monitor', async () => {
-  const { account } = setup()
+  const { account, app } = setup()
   const a = await account()
   const b = await account('Lee')
   const created = await a.post(root).send(monitor).expect(201)
@@ -99,11 +99,18 @@ test('a second user cannot list, read, edit, pause or archive the first user’s
   await b.get(root).expect(200, { monitors: [] })
   await b.get(path).expect(404)
   await b.get(path + '/checks').expect(404)
+  await b.get(path + '/checks?range=24h').expect(404)
+  await request(app)
+    .get(path + '/checks?range=24h')
+    .expect(401)
+  for (const range of ['30d', 'toString', '1h&range=7d', '']) {
+    await a.get(path + '/checks?range=' + range).expect(400)
+  }
   await b.patch(path).send({ name: 'Other' }).expect(404)
   await b.patch(path).send({ enabled: false }).expect(404)
   await b.delete(path).expect(404)
   await b.post(root).send(monitor).expect(201)
-  await a.get(root).expect(200, { monitors: [created.body.monitor] })
+  await a.get(root).expect(200, { monitors: [{ ...created.body.monitor, success24h: null }] })
 })
 
 test('reject URL overrides, unknown endpoints, invalid fields and changes to the target', async () => {

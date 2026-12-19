@@ -111,7 +111,16 @@ The catalog accepts up to 50 entries. Use a stable, unique ID of up to 64 lowerc
 - Each GET has a five-second deadline. Latency measures time through response headers. The worker discards the body, never follows redirects and checks resolved addresses before connecting. Only the two built-in development URLs may use HTTP on loopback.
 - A 2xx response sets **Up**. The first failure sets **Suspect**, two consecutive failures set **Down**, and one success restores **Up**. Failures include non-2xx responses, timeouts and DNS or TLS errors. A missed observation breaks an unconfirmed failure streak. **Unknown** means the worker could not evaluate a target. **Stale** means there is no fresh observation after two intervals plus five seconds.
 - A transaction saves the check and advances the schedule together. A unique index allows one saved result per monitor and scheduled time. A crash can still cause a repeated network request. Pausing, editing or archiving cancels outstanding writes for the old configuration.
-- The dashboard and monitor list refresh results every 15 seconds while visible. MongoDB expires raw check records after seven days. The monitor keeps a separate latest result for display. Historical charts, saved incident timelines and email alerts are planned.
+- The dashboard and monitor list refresh results every 15 seconds while visible. MongoDB expires raw check records after seven days. The monitor keeps a separate latest result for display. Saved incident timelines and email alerts are planned.
+
+### Uptime analytics and response times
+
+Select a monitor name on the dashboard or [Monitors](http://localhost:5173/monitors). The list shows the last 24 hours of check success. The detail view opens on the same period. Switch to **1 hour** or **7 days** to compare recent behavior with a longer trend. The selected period survives a reload.
+
+- **Check success** measures sampled uptime. Divide successes by completed checks (successes plus failures). For example, three successes, one timeout and one missed check yield 75%. Missed checks and periods without observations are excluded. The percentage cannot tell you exactly how many minutes a service was available.
+- **Response time** measures successful requests through response headers. The overall mean weights each request equally. The 95th percentile is the value at rank `ceil(0.95 × sample count)` after sorting. Zero milliseconds is valid. Without a successful timing the chart shows no data.
+- **Chart intervals** are one or five minutes in the hourly view, 15 minutes in the daily view and two hours in the weekly view. The line breaks when an interval has no successful timing. The strip marks any interval containing a failure in red. Green means at least one success with no failures. Gray means there were no completed checks. Hover, touch or use the arrow keys on the plot to inspect an interval.
+- **Recent checks** shows five rows initially and expands to the latest 20 in the selected period. Times use the browser's local clock. The report refreshes every 15 seconds while visible.
 
 ### Monitor API
 
@@ -120,9 +129,10 @@ These routes require a signed-in session. Prefix paths with `/api/v1` and send `
 | Request | Behavior |
 | --- | --- |
 | GET /targets | List the IDs and labels of approved endpoints |
-| GET /monitors | List this account's unarchived monitors, newest first |
+| GET /monitors | List this account's unarchived monitors, newest first, with `success24h` as a percentage or null |
 | GET /monitors/:id | Return one owned monitor and its revision in the ETag header |
 | GET /monitors/:id/checks | Return the last 20 checks, newest first, with scheduled and completion times, outcome, HTTP status, latency and error code |
+| GET /monitors/:id/checks?range=24h | Return the monitor, full-window analytics and up to 20 recent checks. Accepts `1h`, `24h` or `7d`. Other ranges return 400. |
 | POST /monitors | Create a monitor with `name` (1–80 characters), `targetId` and numeric `intervalSec` (60 or 300) |
 | PATCH /monitors/:id | Change `name`, `intervalSec` or `enabled`. The endpoint remains fixed. |
 | DELETE /monitors/:id | Archive the monitor, clear its next check and return 204 |
@@ -166,12 +176,12 @@ node --test server/tests/incident.test.mjs
 
 ## Development with Code0
 
-Code0's Git Tree in VS Code supported five local reviews. The [development log](docs/code0-log.md) records the checks and outcomes.
+Five examples from Code0's Git Tree in VS Code are summarized below. The [development log](docs/code0-log.md) records the checks and outcomes.
 
 - **Incident transitions.** Comparing the tests to the paused branch revealed missing coverage for a late failure. Added tests for late results and repeated pauses.
 - **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
 - **Monitor management.** Compared ownership filters with the unique index. Two-account tests confirmed private access and showed that pausing reserves an endpoint while archiving releases it.
-- **Dashboard routing.** Compared the React sign-in destination with the Express fallback routes. Direct loads and reloads worked in the built app, and the route test confirmed that API errors still return JSON.
+- **Uptime analytics.** Compared the daily aggregation with the database test. Added coverage for more than 20 checks so the recent history limit cannot silently change the reported success rate.
 - **Worker leases.** Compared the worker's write conditions with the integration test and found a missing case. A new test confirms that an expired claim cannot save a result even when no other worker has taken over.
 
 Codex assisted with implementation and tests. The Code0 activities above used its diff viewer. Code0 chat returned no usable AI suggestions in these sessions.

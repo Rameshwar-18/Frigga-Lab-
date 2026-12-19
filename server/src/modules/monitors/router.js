@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { validate } from '../../middleware/validate.js'
 import { monitorChanges, newMonitor } from './lifecycle.js'
 import { timeoutMs } from '../../monitoring/probe.js'
+import { analyze, dailyRates, windows } from '../../monitoring/analytics.js'
 
 // # Only explicitly editable fields can reach a database write
 const settings = {
@@ -57,7 +58,10 @@ export function monitorRouter(Monitor, targets, Check) {
   router.get('/targets', (_req, res) => res.json({ targets: catalog }))
   router.get('/monitors', async (req, res) => {
     const monitors = await Monitor.find(owned(req)).sort({ createdAt: -1, _id: -1 })
-    res.json({ monitors: monitors.map(view) })
+    const rates = await dailyRates(Check, monitors)
+    res.json({
+      monitors: monitors.map((m) => ({ ...view(m), success24h: rates.get(m.id) ?? null })),
+    })
   })
 
   // # The unique index also handles two simultaneous submissions
@@ -89,12 +93,27 @@ export function monitorRouter(Monitor, targets, Check) {
 
   // # The parameter middleware already checked this monitor's owner and archive state.
   router.get('/monitors/:id/checks', async (req, res) => {
-    const checks = await Check.find({ monitorId: req.monitor.id })
+    // # Keep the original last-20 endpoint cheap. A range requests analytics
+    // over the full window, including observations older than the first page.
+    const { range } = req.query
+    if (range !== undefined && (typeof range !== 'string' || !Object.hasOwn(windows, range))) {
+      return fail(res, 400, 'INVALID_RANGE', 'Choose 1h, 24h or 7d.')
+    }
+    const now = Date.now()
+    const filter = { monitorId: req.monitor.id }
+    if (range)
+      filter.checkedAt = { $gt: new Date(now - windows[range].duration), $lte: new Date(now) }
+    const query = Check.find(filter)
       .sort({ checkedAt: -1 })
-      .limit(20)
       .select('scheduledAt checkedAt outcome httpStatus latencyMs errorCode -_id')
       .lean()
-    res.json({ checks })
+    if (!range) return res.json({ checks: await query.limit(20) })
+    const checks = await query
+    res.json({
+      monitor: view(req.monitor),
+      analytics: analyze(checks, range, req.monitor.intervalSec, now),
+      checks: checks.slice(0, 20),
+    })
   })
 
   // # Match the displayed revision and recheck ownership atomically at write time

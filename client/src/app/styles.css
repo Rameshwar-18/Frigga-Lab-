@@ -335,7 +335,7 @@ header a {
 }
 .identity p,
 .health p,
-dt {
+.health dt {
   color: var(--muted);
   font-size: 0.92rem;
 }
@@ -377,10 +377,11 @@ dt {
 .health h1.offline::before {
   background: #c14332;
 }
-dl {
+/* # Keep the row layout specific to the service health readout. */
+.health dl {
   margin: 1.5rem 0;
 }
-dl div {
+.health dl > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -390,7 +391,7 @@ dl div {
   border-top: 1px solid var(--border);
   font-size: 0.88rem;
 }
-dd {
+.health dd {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }

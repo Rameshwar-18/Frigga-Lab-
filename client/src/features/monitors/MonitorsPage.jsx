@@ -5,6 +5,7 @@ import {
   Archive,
   ArrowRight,
   CalendarDays,
+  ChartNoAxesCombined,
   Check,
   Clock3,
   Database,
@@ -349,8 +350,15 @@ function MonitorRow({ monitor, label, busy, show, toggle }) {
         <div className="monitor-name">
           <EndpointIcon id={targetId} />
           <div>
-            <strong>{name}</strong>
-            <p>{label ?? 'Endpoint unavailable'}</p>
+            <Link
+              className="analytics-link"
+              to={'/monitors/' + monitor.id}
+              aria-label={'View analytics for ' + name}
+            >
+              <strong>{name}</strong> <ChartNoAxesCombined size={16} aria-hidden="true" />
+            </Link>
+            {name !== label && <p>{label ?? 'Endpoint unavailable'}</p>}
+            <p>24h success · {monitor.success24h == null ? 'No data' : monitor.success24h + '%'}</p>
             <CheckSummary check={lastCheck} />
           </div>
         </div>

@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-19 — Uptime analytics
+
+**Task.** Verify that the dashboard and chart calculate the same 24-hour success rate even when the recent checks table shows only the latest 20 results.
+
+**Code0 activity.** Codex compared the staged [daily aggregation](../server/src/monitoring/analytics.js) with the [integration test](../server/integration/monitoring.mjs) in Code0's Git Tree. The two-check example would pass even if the chart used only the displayed rows. Code0 chat reported an expired Claude login, so this review used the diff viewer.
+
+**Independent verification and outcome.** The expanded test used 20 successes, one failure and one missed observation in the last day, plus a timeout from 25 hours ago. Both daily views returned 95.24% even though the table contained only 20 rows. The weekly report counted two failures and the hourly report included only the two recent worker checks. The integration test passed.
+
 ## 2026-12-19 — Worker lease expiration
 
 **Task.** Check whether a worker can save a late result after its 30-second claim expires.

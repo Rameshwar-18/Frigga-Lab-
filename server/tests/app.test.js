@@ -26,7 +26,13 @@ test('unknown API routes return a JSON 404', async () => {
 test('workspace links survive a refresh without turning API errors into HTML', async () => {
   const clientDir = fileURLToPath(new URL('../../client/', import.meta.url))
   const web = request(createApp({ clientDir }))
-  for (const path of ['/dashboard', '/monitors', '/account', '/health']) {
+  for (const path of [
+    '/dashboard',
+    '/monitors',
+    '/monitors/0123456789abcdef01234567',
+    '/account',
+    '/health',
+  ]) {
     const page = await web.get(path).expect(200).expect('Content-Type', /html/)
     assert.match(page.text, /id="root"/)
   }

@@ -65,7 +65,7 @@ export function createApp({
   if (clientDir) {
     app.use(express.static(clientDir))
     app.get(
-      ['/login', '/register', '/account', '/dashboard', '/monitors', '/health'],
+      ['/login', '/register', '/account', '/dashboard', '/monitors', '/monitors/:id', '/health'],
       (_req, res) => {
         res.sendFile('index.html', { root: clientDir })
       },

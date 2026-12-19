@@ -4,6 +4,7 @@ import { AccountPage } from '../features/auth/AccountPage.jsx'
 import { AuthPage } from '../features/auth/AuthPage.jsx'
 import { authRequest, errorMessage } from './api.js'
 import { MonitorsPage } from '../features/monitors/MonitorsPage.jsx'
+import { AnalyticsPage } from '../features/monitors/AnalyticsPage.jsx'
 import { ConnectionCheck } from '../features/health/ConnectionCheck.jsx'
 import { Brand } from '../features/health/ServicePanel.jsx'
 import { Workspace } from './Workspace.jsx'
@@ -82,6 +83,7 @@ export function App() {
             element={<MonitorsPage key="dashboard" overview onUser={setUser} />}
           />
           <Route path="/monitors" element={<MonitorsPage key="monitors" onUser={setUser} />} />
+          <Route path="/monitors/:id" element={<AnalyticsPage onUser={setUser} />} />
           <Route path="/account" element={<AccountPage user={user} onUser={setUser} />} />
           <Route path="/health" element={<ConnectionCheck />} />
         </Route>

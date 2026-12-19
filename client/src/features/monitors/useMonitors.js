@@ -78,7 +78,7 @@ export function useMonitors(onUser) {
         const rows =
           method === 'DELETE'
             ? monitors.filter((row) => row.id !== monitor.id)
-            : monitors.map((row) => (row.id === monitor.id ? result.monitor : row))
+            : monitors.map((row) => (row.id === monitor.id ? { ...row, ...result.monitor } : row))
         return { targets, monitors: rows }
       })
       setFeedback({ message })

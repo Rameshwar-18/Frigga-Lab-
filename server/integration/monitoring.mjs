@@ -118,6 +118,14 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   assert.equal(current.status, 'suspect')
   assert.deepEqual(current.lastCheck, second)
   assert.equal(current.revision, 2)
+  // # The list and chart must agree on one success and one HTTP failure.
+  const report = await client.get(path + '/checks?range=24h').expect(200)
+  assert.equal(report.body.analytics.successRate, 50)
+  assert.equal(report.body.analytics.averageMs, first.latencyMs)
+  assert.deepEqual(report.body.checks, history.body.checks)
+  assert.doesNotMatch(report.text, /monitorId|ownerId|leaseToken|127\.0\.0\.1/)
+  const list = await client.get('/api/v1/monitors').expect(200)
+  assert.equal(list.body.monitors[0].success24h, 50)
 
   // # Force a duplicate sample. A failed insert must roll back the monitor update.
   const duplicateSlot = new Date(second.scheduledAt)
@@ -128,6 +136,30 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   assert.equal(after.state.status, 'suspect')
   assert.deepEqual(after.nextCheckAt, duplicateSlot)
   assert.equal(await Check.countDocuments(), 2)
+
+  // # The 20-row display limit must not truncate the data behind the chart.
+  // Add 19 successes and a miss from two hours ago, plus a failure outside the day.
+  function older(minutes, observation) {
+    const at = new Date(Date.parse(first.checkedAt) - minutes * 60000)
+    return { monitorId, checkedAt: at, scheduledAt: at, ...observation }
+  }
+  await Check.insertMany([
+    ...Array.from({ length: 19 }, (_, i) => older(120 + i, success)),
+    older(139, { outcome: 'missed', errorCode: 'INTERNAL' }),
+    older(1500, { outcome: 'failure', errorCode: 'TIMEOUT' }),
+  ])
+  const daily = (await client.get(path + '/checks?range=24h').expect(200)).body
+  assert.equal(daily.checks.length, 20)
+  assert.equal(daily.analytics.success, 20)
+  assert.equal(daily.analytics.failure, 1)
+  assert.equal(daily.analytics.missed, 1)
+  assert.equal(daily.analytics.successRate, 95.24)
+  const updatedList = await client.get('/api/v1/monitors').expect(200)
+  assert.equal(updatedList.body.monitors[0].success24h, daily.analytics.successRate)
+  const hourly = await client.get(path + '/checks?range=1h').expect(200)
+  assert.deepEqual(hourly.body.checks, history.body.checks)
+  const weekly = await client.get(path + '/checks?range=7d').expect(200)
+  assert.equal(weekly.body.analytics.failure, 2)
   await client.delete(path).expect(204)
   assert.equal(await store.finish(duplicate, now(), now(), success), false)
   await client.get(path + '/checks').expect(404)
