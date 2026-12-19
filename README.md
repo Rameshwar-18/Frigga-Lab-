@@ -150,6 +150,7 @@ client/
   src/features/incidents/ Downtime history, filters and shared incident timeline
   src/features/notifications/ Inbox, previews and email verification
   src/features/health/   API connection check
+  src/features/status/   Status editor, private preview and public report
   public/                Static assets
 server/
   src/app.js             Express application factory
@@ -162,6 +163,7 @@ server/
   src/modules/monitors/  Monitor model, owner-scoped routes and schedule changes
   src/modules/incidents/ Incident storage, transition writes and history queries
   src/modules/alerts/    Inbox, email preferences, SMTP and delivery retries
+  src/modules/status/    Publication settings and anonymous reports
   src/modules/health/    Liveness and database readiness endpoints
   src/monitoring/        HTTP checks, scheduling, database claims and state changes
   tests/                 API, probe, worker and incident tests
@@ -217,13 +219,40 @@ All requests require a session. Prefix paths with `/api/v1` and send `X-PulseWat
 | POST /notifications/confirm | `{"code":"123456"}` | Verify the address and enable alerts |
 | PATCH /notifications/email | `{"enabled":false}` | Change the verified account's email preference |
 
+## Public status page
+
+Each account can manage one page. Sign in and open [Status page](http://localhost:5173/status-page).
+
+1. Enter a title and a unique address such as `northstar`. Use 3–48 lowercase English letters or digits with single hyphens between words. Saving a draft reserves the address. Changing it releases the previous address for reuse.
+2. Choose the monitors to share and give each a distinct public label. Anyone with the published link can read the title, address and labels, so keep private details out of them.
+3. Use **Preview** to inspect a private snapshot. **Save draft** keeps the page private. Choose **Publish page**, then **Copy link** and open the link in a signed-out browser. A localhost link works on your machine. To share it externally, host the app and API at a reachable address.
+4. **Unpublish** hides the saved page even if you have unfinished edits. Archiving a monitor removes its service and history from the report. When no selected services remain, the link becomes unavailable.
+
+Visitors at `/status/:slug` see 24 hourly bars per service. Each hour shows success, failure, mixed results or no data. The percentage is successful checks divided by completed checks over the last 24 hours. Missed checks are excluded. Paused, stale or unknown services prevent an all-operational summary. The page shows up to ten recent incidents overlapping the past seven days, with public labels, outcomes and times. Private monitor names, URLs, IDs and diagnostic messages stay out of the report. The visible page refreshes every 15 seconds and reflects withdrawals on the next successful refresh.
+
+### Status API
+
+All paths below use the `/api/v1` prefix.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /status-page` | Load the signed-in owner's settings and available monitors. |
+| `POST /status-page/preview` | Render a private snapshot without saving. |
+| `PUT /status-page` | Save settings and publication state. |
+| `PATCH /status-page` | Send `{"published":false}` to withdraw the saved page. |
+| `GET /public/status/:slug` | Fetch the public report without a session. Responses use `no-store`. Missing, private and empty pages return 404. |
+
+Preview and save accept `{title, slug, published, components: [{monitorId, publicLabel}]}`. Send `X-PulseWatch-Request: 1` on authenticated writes. Use `If-Match: "0"` on the first PUT and the current quoted page revision on subsequent PUT and PATCH requests. A stale revision returns 412 so an old tab cannot silently republish a withdrawn page. A taken address returns 409.
+
+Run `npm run test:worker` for the [publication and privacy integration tests](server/integration/status.mjs).
+
 ## Development with Code0
 
 Five examples from Code0's Git Tree in VS Code are summarized below. The [development log](docs/code0-log.md) records the checks and outcomes.
 
 - **Incident transitions and history.** Comparing the tests with the pause rules and history query revealed missing coverage for late failures and incidents spanning the start of a chart. Added tests for both, including recovery exactly at the boundary.
 - **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
-- **Monitor management.** Compared ownership filters with the unique index. Two-account tests confirmed private access and showed that pausing reserves an endpoint while archiving releases it.
+- **Monitor management and public visibility.** Compared ownership filters with the unique index and reviewed the public report against its tests. Two-account checks confirmed that pausing reserves an endpoint and archiving releases it. Added exact field checks for public responses and verified that archived services disappear.
 - **Uptime analytics.** Compared the daily aggregation with the database test. Added coverage for more than 20 checks so the recent history limit cannot silently change the reported success rate.
 - **Worker leases and email retries.** Compared the worker and email jobs against the integration tests. Added checks for expired leases, all three retry delays, the four-attempt limit and permanent mail refusals.
 

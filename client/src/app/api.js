@@ -1,9 +1,12 @@
 // # Share the same-origin cookie and write protection across all private requests
-export async function apiRequest(path, { method = 'GET', body, revision, signal } = {}) {
+export async function apiRequest(
+  path,
+  { method = 'GET', body, revision, signal, anonymous = false } = {},
+) {
   const timeout = AbortSignal.timeout(15000)
   const response = await fetch('/api/v1/' + path, {
     method,
-    credentials: 'same-origin',
+    credentials: anonymous ? 'omit' : 'same-origin',
     signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     headers: {
       'X-PulseWatch-Request': '1',

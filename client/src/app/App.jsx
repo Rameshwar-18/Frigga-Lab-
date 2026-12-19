@@ -1,7 +1,9 @@
 import { IncidentsPage } from '../features/incidents/IncidentsPage.jsx'
 import { NotificationsPage } from '../features/notifications/NotificationsPage.jsx'
 import { useEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useMatch } from 'react-router-dom'
+import { PublicPage } from '../features/status/PublicPage.jsx'
+import { StatusEditor } from '../features/status/StatusEditor.jsx'
 import { AccountPage } from '../features/auth/AccountPage.jsx'
 import { AuthPage } from '../features/auth/AuthPage.jsx'
 import { authRequest, errorMessage } from './api.js'
@@ -11,8 +13,15 @@ import { ConnectionCheck } from '../features/health/ConnectionCheck.jsx'
 import { Brand } from '../features/health/ServicePanel.jsx'
 import { Workspace } from './Workspace.jsx'
 
-// # Restore the server session before rendering private routes
 export function App() {
+  // # Visitors never have to restore a session or load the private workspace.
+  const match = useMatch('/status/:slug')
+  if (match) return <PublicPage key={match.params.slug} slug={match.params.slug} />
+  return <SessionApp />
+}
+
+// # Restore the server session before rendering private routes
+function SessionApp() {
   const [user, setUser] = useState(undefined)
   const [problem, setProblem] = useState('')
 
@@ -87,6 +96,7 @@ export function App() {
           <Route path="/monitors" element={<MonitorsPage key="monitors" onUser={setUser} />} />
           <Route path="/monitors/:id" element={<AnalyticsPage onUser={setUser} />} />
           <Route path="/incidents" element={<IncidentsPage onUser={setUser} />} />
+          <Route path="/status-page" element={<StatusEditor onUser={setUser} />} />
           <Route
             path="/notifications"
             element={<NotificationsPage user={user} onUser={setUser} />}

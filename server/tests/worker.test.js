@@ -3,7 +3,7 @@ import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { completedCheck } from '../src/monitoring/schedule.js'
 import { runWorker, runCheck } from '../src/monitoring/runner.js'
-import { displayStatus } from '../src/modules/monitors/router.js'
+import { displayStatus } from '../src/monitoring/status.js'
 
 // # A fixed clock makes several minutes of scheduled checks deterministic
 function monitor() {

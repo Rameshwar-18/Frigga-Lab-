@@ -18,6 +18,8 @@ import { workerStore } from '../src/monitoring/store.js'
 import { createIncidentModel } from '../src/modules/incidents/model.js'
 import { verifyIncidents } from './incidents.mjs'
 import { createAlerts } from '../src/modules/alerts/model.js'
+import { createStatusPageModel } from '../src/modules/status/model.js'
+import { verifyStatusPage } from './status.mjs'
 
 // # Always use a new local replica set. Never read the project's database URI.
 test('standalone worker, database transactions and the signed-in API', async (t) => {
@@ -46,7 +48,8 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   const secret = randomUUID()
   const Incident = await createIncidentModel(db)
   const alerts = await createAlerts(db, null)
-  const app = createApp({ accounts, secret, Monitor, Check, Incident, targets, alerts })
+  const StatusPage = await createStatusPageModel(db)
+  const app = createApp({ accounts, secret, Monitor, Check, Incident, targets, alerts, StatusPage })
   const client = request.agent(app).set('X-PulseWatch-Request', '1')
   await client
     .post('/api/v1/auth/register')
@@ -186,4 +189,7 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   assert.ok(inbox.body.notifications.every((row) => row.deliveryState === 'preview'))
   assert.equal(inbox.body.notifications.filter((row) => row.event === 'resolved').length, 1)
   await client.post('/api/v1/notifications/code').send({}).expect(409)
+  await t.test('status page publication, privacy and withdrawal', () =>
+    verifyStatusPage({ app, client, Monitor, Check, Incident }),
+  )
 })

@@ -9,6 +9,7 @@ import { createCheckModel } from './modules/monitors/checks.js'
 import { createIncidentModel } from './modules/incidents/model.js'
 import { createAlerts } from './modules/alerts/model.js'
 import { createMailer } from './modules/alerts/mail.js'
+import { createStatusPageModel } from './modules/status/model.js'
 
 // # Connect before serving requests when MongoDB is configured
 const config = readConfig(process.env)
@@ -24,6 +25,7 @@ const Monitor = database ? await createMonitorModel(database) : undefined
 const Check = database ? await createCheckModel(database) : undefined
 const Incident = database ? await createIncidentModel(database) : undefined
 const app = createApp({
+  StatusPage: database ? await createStatusPageModel(database) : undefined,
   alerts: database ? await createAlerts(database, send) : undefined,
   clientDir,
   database,

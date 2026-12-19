@@ -1,0 +1,239 @@
+/* # The visitor view is independent of the authenticated workspace. */
+.visitor {
+  max-width: 57rem;
+  margin: auto;
+  padding: clamp(1.3rem, 4vw, 3rem) clamp(1rem, 4vw, 2rem) 4rem;
+}
+.visitor-brand,
+.public-heading,
+.public-heading > div,
+.public-section,
+.public-service > div,
+.status-banner,
+.service-badge,
+.public-event > div,
+.public-key,
+.public-key span {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.visitor-brand {
+  font-size: 1.2rem;
+  letter-spacing: -0.045em;
+  font-weight: 830;
+  margin-bottom: 2rem;
+  color: var(--deep);
+}
+.visitor-brand svg {
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  padding: 5px;
+  background: var(--accent);
+  border-radius: 10px;
+}
+.public-heading,
+.public-section,
+.public-service > div,
+.public-event > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.status-report {
+  overflow-wrap: anywhere;
+  --spacing: clamp(1rem, 3vw, 1.7rem);
+}
+.public-heading h1 {
+  font-size: clamp(1.8rem, 4vw, 2.45rem);
+  letter-spacing: -0.05em;
+}
+.public-heading > div,
+.public-service > div:last-child,
+.public-section > span,
+.public-event p,
+.public-key,
+.public-note {
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 0.83rem;
+}
+.public-heading button {
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: white;
+  border: 1px solid var(--border);
+  color: var(--accent);
+}
+.status-banner {
+  font-size: clamp(1rem, 2vw, 1.16rem);
+  letter-spacing: -0.025em;
+  font-weight: 760;
+  padding: 1.35rem var(--spacing);
+  border-radius: 15px;
+  margin: 1.4rem 0;
+  gap: 0.85rem;
+  border: 1px solid #d4e0e0;
+  background: #eaf0f2;
+  color: #405e68;
+}
+.status-banner svg,
+.service-badge svg {
+  flex: none;
+}
+.status-banner.up {
+  color: #066049;
+  background: #dff7ea;
+  border-color: #99daba;
+}
+.status-banner.down {
+  color: #a3312a;
+  background: #ffedeb;
+  border-color: #f3bcb6;
+}
+.status-banner.suspect {
+  color: #87500c;
+  background: #fff3d7;
+  border-color: #eed796;
+}
+.public-panel {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 3px 8px #12392c04;
+}
+.public-section,
+.public-service,
+.public-event,
+.public-key,
+.public-clear {
+  padding: 1.2rem var(--spacing);
+}
+.public-section h2,
+.public-service h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -0.035em;
+  font-weight: 780;
+}
+.public-service h3 {
+  font-size: 1rem;
+}
+.public-panel > * + * {
+  border-top: 1px solid #e4eae8;
+}
+.service-badge,
+.event-label {
+  font-size: 0.83rem;
+  font-weight: 710;
+  color: #49615d;
+  gap: 0.35rem;
+}
+.service-badge.up,
+.event-label.resolved {
+  color: #087457;
+}
+.service-badge.down,
+.event-label.open {
+  color: #b3372d;
+}
+.service-badge.suspect {
+  color: #925b10;
+}
+
+/* # Each equal-width cell represents one elapsed hour, oldest first. */
+.hour-strip {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  list-style: none;
+  padding: 0;
+  gap: clamp(2px, 0.35vw, 5px);
+  margin: 1rem 0 0.55rem;
+}
+.hour-strip li {
+  border-radius: 3px;
+  height: 28px;
+}
+.hour-strip .up,
+.public-key .up {
+  background: #20aa80;
+}
+.hour-strip .mixed,
+.public-key .mixed {
+  background: #e8a126;
+}
+.hour-strip .down,
+.public-key .down {
+  background: #e36457;
+}
+.hour-strip .unknown,
+.public-key .unknown {
+  background: #dce5e3;
+}
+.public-service > div:last-child {
+  font-size: 0.76rem;
+  gap: 0.25rem;
+}
+.public-key {
+  flex-wrap: wrap;
+  gap: 0.7rem 1.2rem;
+  font-size: 0.77rem;
+}
+.public-key span {
+  gap: 0.38rem;
+}
+.public-key i {
+  height: 0.6rem;
+  width: 0.6rem;
+  border-radius: 2px;
+}
+.public-note {
+  margin: 0.9rem 0.2rem 1.8rem;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+.public-event > div {
+  font-size: 0.92rem;
+}
+.public-event p {
+  margin-top: 0.35rem;
+}
+.public-clear {
+  font-size: 0.89rem;
+  color: var(--muted);
+}
+.status-missing {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  padding: 4rem 1rem;
+  text-align: center;
+}
+.status-missing h1 {
+  font-size: 1.5rem;
+}
+.status-missing button {
+  color: var(--accent);
+}
+@media (max-width: 480px) {
+  .public-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .public-heading > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .public-section h2 {
+    font-size: 1rem;
+  }
+  .public-key {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .public-service > div:last-child {
+    font-size: 0.72rem;
+  }
+}

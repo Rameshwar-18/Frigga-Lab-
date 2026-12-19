@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-19 — Public page privacy
+
+**Task.** Check what visitors can learn about a monitor and what happens when its owner archives it.
+
+**Code0 activity.** Codex compared the staged [report builder](../server/src/modules/status/report.js) and [integration test](../server/integration/status.mjs) in Code0's Git Tree in VS Code. The test checked for known private values, which left room for an unexpected field to slip through. Code0 Chat reported an expired Claude login, so the review used the diff viewer.
+
+**Independent verification and outcome.** Added assertions for the exact report, service and incident fields and the allowed hourly values in both preview and public responses. The two-service test checks that archiving one service leaves only the other label and its history, then archiving the last service returns 404. In a disposable browser session, the published link worked after sign-out and showed the unavailable page after withdrawal.
+
 ## 2026-12-19 — Email retries and notifications
 
 **Task.** Verify that temporary SMTP failures have a retry limit and that recovery messages cannot overtake an opening alert.

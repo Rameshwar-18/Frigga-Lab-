@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronRight,
   HeartPulse,
+  Globe2,
   History,
   LayoutGrid,
   LogOut,
@@ -22,6 +23,7 @@ const destinations = [
   { path: '/monitors', label: 'Monitors', icon: Radio },
   { path: '/incidents', label: 'Incidents', icon: History },
   { path: '/notifications', label: 'Notifications', icon: Bell },
+  { path: '/status-page', label: 'Status page', icon: Globe2 },
   { path: '/health', label: 'Service health', icon: HeartPulse },
   { path: '/account', label: 'Account settings', icon: Settings2 },
 ]

@@ -30,6 +30,8 @@ test('workspace links survive a refresh without turning API errors into HTML', a
     '/dashboard',
     '/monitors',
     '/incidents',
+    '/status-page',
+    '/status/demo-services',
     '/notifications',
     '/monitors/0123456789abcdef01234567',
     '/account',

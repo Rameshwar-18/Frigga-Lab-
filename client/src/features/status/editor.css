@@ -1,0 +1,183 @@
+/* # Keep the saved address separate from the editable draft. */
+.page-editor fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.page-editor .monitor-heading,
+.page-actions,
+.share-link {
+  flex-wrap: wrap;
+}
+.publish-badge,
+.share-link,
+.share-link a,
+.page-choice,
+.page-choice > label:first-child,
+.page-actions,
+.slug-input {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.publish-badge {
+  font-size: 0.8rem;
+  font-weight: 730;
+  white-space: nowrap;
+  border-radius: 40px;
+  color: #53645f;
+  background: #e6eeeb;
+  padding: 0.45rem 0.8rem;
+}
+.publish-badge.live {
+  color: #096348;
+  background: #d6f4df;
+}
+.share-link {
+  padding: 0.8rem var(--panel-pad);
+  gap: 0.5rem 1.35rem;
+  margin-bottom: var(--frame-gap);
+}
+.share-link a {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 0.94rem;
+}
+.share-link svg {
+  flex: none;
+}
+.share-link button:last-child {
+  color: #ac382e;
+}
+.page-identity {
+  padding: var(--panel-pad);
+  margin-bottom: var(--frame-gap);
+}
+.page-identity > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+  margin-top: 1rem;
+}
+.page-editor fieldset label {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+}
+.page-editor fieldset input:not([type='checkbox']),
+.slug-input {
+  height: 45px;
+  width: 100%;
+  border: 1px solid var(--border);
+  padding: 0 0.85rem;
+  border-radius: 9px;
+  background: white;
+  font-weight: 550;
+}
+.page-editor fieldset .slug-input input {
+  height: 100%;
+  border: 0;
+  padding: 0;
+}
+.slug-input {
+  gap: 0.15rem;
+}
+.slug-input span {
+  color: var(--muted);
+  font-weight: 500;
+}
+.page-editor input:focus-visible,
+.slug-input:focus-within {
+  outline: 3px solid #2fa989;
+  outline-offset: 2px;
+}
+.page-editor .slug-input input:focus-visible {
+  outline: none;
+}
+.page-identity p,
+.preview-caption,
+.page-choice small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 520;
+  margin-top: 0.75rem;
+}
+.page-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+  padding: 1rem var(--panel-pad);
+  border-top: 1px solid var(--border);
+}
+.page-choice > label:first-child {
+  display: flex;
+  gap: 0.9rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.page-choice input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  flex: none;
+  cursor: pointer;
+}
+.page-choice small {
+  display: block;
+  margin: 0.15rem 0 0;
+  font-size: 0.76rem;
+}
+.page-actions {
+  justify-content: flex-end;
+  gap: 0.7rem;
+  margin-top: 1.3rem;
+}
+.page-actions button:not(.primary) {
+  background: white;
+  border: 1px solid var(--border);
+  padding: 0 1rem;
+  border-radius: 10px;
+  justify-content: center;
+}
+.page-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+.page-editor [role='alert'],
+.editor-notice {
+  margin: 1rem 0;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.page-editor [role='alert'] {
+  color: #a5382c;
+}
+.preview-caption {
+  margin: 0.5rem 0 1.4rem;
+}
+.preview-back,
+.share-link button {
+  color: var(--accent);
+}
+.page-editor .status-report {
+  max-width: 53rem;
+  margin: auto;
+}
+@media (max-width: 720px) {
+  .page-identity > div,
+  .page-choice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .page-actions button {
+    flex: auto;
+  }
+  .share-link a {
+    width: 100%;
+  }
+  .page-editor .monitor-heading {
+    align-items: flex-start;
+  }
+}

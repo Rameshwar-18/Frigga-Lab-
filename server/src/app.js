@@ -7,6 +7,7 @@ import { incidentHistory } from './modules/incidents/history.js'
 import { alertRouter } from './modules/alerts/router.js'
 import { authRouter } from './modules/auth/router.js'
 import { healthRouter } from './modules/health/router.js'
+import { publicStatus, statusRouter } from './modules/status/router.js'
 
 // # Attach shared resources without opening connections during tests
 export function createApp({
@@ -16,6 +17,7 @@ export function createApp({
   Monitor,
   Check,
   Incident,
+  StatusPage,
   alerts,
   targets = [],
   secret,
@@ -40,6 +42,7 @@ export function createApp({
     '/api/v1/monitors',
     '/api/v1/incidents',
     '/api/v1/notifications',
+    '/api/v1/status-page',
   ]
   const privatePaths = ['/api/v1/auth', ...monitorPaths]
   app.use(privatePaths, (req, res, next) => {
@@ -54,11 +57,14 @@ export function createApp({
   })
   app.use('/api', express.json({ limit: '32kb' }))
   app.use('/api/v1/health', healthRouter)
+  const statusModels = { Monitor, Check, Incident, StatusPage, targets }
+  if (StatusPage) app.get('/api/v1/public/status/:slug', publicStatus(statusModels))
   if (accounts) {
     app.use(privatePaths, sameOriginWrites, sessions({ secret, secure, store: accounts.store }))
     app.use('/api/v1/auth', authRouter(accounts.users))
     if (Monitor) {
       app.use(monitorPaths, requireUser(accounts.users))
+      if (StatusPage) app.use('/api/v1/status-page', statusRouter(statusModels))
       if (alerts) app.use('/api/v1/notifications', alertRouter(alerts, secret))
       app.get('/api/v1/incidents', incidentHistory(Monitor, Incident))
       app.use('/api/v1', monitorRouter(Monitor, targets, Check, Incident))
@@ -85,6 +91,8 @@ export function createApp({
         '/monitors/:id',
         '/incidents',
         '/notifications',
+        '/status-page',
+        '/status/:slug',
         '/health',
       ],
       (_req, res) => {

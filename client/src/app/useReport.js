@@ -3,7 +3,7 @@ import { apiRequest, errorMessage } from './api.js'
 
 // # Poll visible pages only. The caller keys the report by its filters to
 // clear old rows immediately while the new request is in flight.
-export function useReport(path, onUser) {
+export function useReport(path, onUser, { anonymous = false } = {}) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [attempt, retry] = useState(0)
@@ -24,15 +24,16 @@ export function useReport(path, onUser) {
           setError('Invalid monitor ID.')
           return
         }
-        const report = await apiRequest(path, { signal })
+        const report = await apiRequest(path, { signal, anonymous })
         if (!signal.aborted) {
           setData(report)
           setError('')
         }
       } catch (err) {
         if (signal.aborted) return
-        if (err.code === 'SIGN_IN_REQUIRED') onUser(null)
-        if (err.code === 'NOT_FOUND') setData(null)
+        if (err.code === 'SIGN_IN_REQUIRED') onUser?.(null)
+        // # A withdrawn or unreachable public page must not keep showing an old "up" result.
+        if (anonymous || err.code === 'NOT_FOUND') setData(null)
         setError(errorMessage(err))
       } finally {
         busy = false
@@ -47,7 +48,7 @@ export function useReport(path, onUser) {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', load)
     }
-  }, [path, onUser, attempt])
+  }, [path, onUser, attempt, anonymous])
 
   return { data, error, loading, refresh }
 }

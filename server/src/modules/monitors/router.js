@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { validate } from '../../middleware/validate.js'
 import { monitorChanges, newMonitor } from './lifecycle.js'
-import { timeoutMs } from '../../monitoring/probe.js'
+import { displayStatus } from '../../monitoring/status.js'
 import { analyze, dailyRates, windows } from '../../monitoring/analytics.js'
 import { recentIncidents } from '../incidents/history.js'
 import { closeIncident } from '../incidents/model.js'
@@ -20,16 +20,6 @@ const editBody = z
 
 function fail(res, status, code, message) {
   return res.status(status).json({ error: { code, message } })
-}
-
-// # Keep the last result visible, but don't present old observations as current.
-export function displayStatus(monitor, now = Date.now()) {
-  const { enabled, lastCheck, nextCheckAt, intervalSec, state } = monitor
-  if (!enabled) return 'paused'
-  const reference = lastCheck?.checkedAt ?? nextCheckAt
-  if (!reference || now - reference > intervalSec * 2000 + timeoutMs) return 'stale'
-  if (lastCheck?.outcome === 'missed') return 'unknown'
-  return state.status
 }
 
 export function monitorRouter(Monitor, targets, Check, Incident) {
