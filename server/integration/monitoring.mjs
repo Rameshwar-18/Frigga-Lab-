@@ -15,6 +15,8 @@ import { createAccounts } from '../src/modules/auth/accounts.js'
 import { createMonitorModel } from '../src/modules/monitors/model.js'
 import { createCheckModel } from '../src/modules/monitors/checks.js'
 import { workerStore } from '../src/monitoring/store.js'
+import { createIncidentModel } from '../src/modules/incidents/model.js'
+import { verifyIncidents } from './incidents.mjs'
 
 // # Always use a new local replica set. Never read the project's database URI.
 test('standalone worker, database transactions and the signed-in API', async (t) => {
@@ -41,7 +43,8 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   const Check = await createCheckModel(db)
   const accounts = await createAccounts(db)
   const secret = randomUUID()
-  const app = createApp({ accounts, secret, Monitor, Check, targets })
+  const Incident = await createIncidentModel(db)
+  const app = createApp({ accounts, secret, Monitor, Check, Incident, targets })
   const client = request.agent(app).set('X-PulseWatch-Request', '1')
   await client
     .post('/api/v1/auth/register')
@@ -53,7 +56,7 @@ test('standalone worker, database transactions and the signed-in API', async (t)
     .expect(201)
   const monitorId = result.body.monitor.id
   const path = '/api/v1/monitors/' + monitorId
-  const store = workerStore(db, Monitor, Check, ['local-api'])
+  const store = workerStore(db, Monitor, Check, ['local-api'], Incident)
   const now = () => new Date()
   const success = { outcome: 'success', httpStatus: 200, latencyMs: 1 }
 
@@ -131,7 +134,15 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   const duplicateSlot = new Date(second.scheduledAt)
   await Monitor.updateOne({ _id: monitorId }, { $set: { nextCheckAt: duplicateSlot } })
   const duplicate = await store.claim(now())
-  await assert.rejects(store.finish(duplicate, duplicateSlot, now(), success), { code: 11000 })
+  await assert.rejects(
+    store.finish(duplicate, duplicateSlot, now(), {
+      outcome: 'failure',
+      httpStatus: 503,
+      errorCode: 'HTTP',
+    }),
+    { code: 11000 },
+  )
+  assert.equal(await Incident.countDocuments(), 0)
   const after = await Monitor.findById(monitorId)
   assert.equal(after.state.status, 'suspect')
   assert.deepEqual(after.nextCheckAt, duplicateSlot)
@@ -163,4 +174,7 @@ test('standalone worker, database transactions and the signed-in API', async (t)
   await client.delete(path).expect(204)
   assert.equal(await store.finish(duplicate, now(), now(), success), false)
   await client.get(path + '/checks').expect(404)
+  await t.test('incident lifecycle, history and account isolation', () =>
+    verifyIncidents({ app, client, Monitor, Incident, store }),
+  )
 })

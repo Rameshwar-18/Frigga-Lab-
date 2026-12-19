@@ -2,6 +2,7 @@ import { readConfig } from './config/env.js'
 import { connectDatabase } from './config/database.js'
 import { readTargets } from './config/targets.js'
 import { createCheckModel } from './modules/monitors/checks.js'
+import { createIncidentModel } from './modules/incidents/model.js'
 import { createMonitorModel } from './modules/monitors/model.js'
 import { createProbe } from './monitoring/probe.js'
 import { runWorker } from './monitoring/runner.js'
@@ -32,7 +33,8 @@ async function main() {
     }
     const Monitor = await createMonitorModel(database)
     const Check = await createCheckModel(database)
-    const store = workerStore(database, Monitor, Check, [...targets.keys()])
+    const Incident = await createIncidentModel(database)
+    const store = workerStore(database, Monitor, Check, [...targets.keys()], Incident)
     console.log(`Monitoring worker ready for ${targets.size} approved endpoints.`)
     await runWorker({ store, targets, probe: createProbe(config), signal: controller.signal })
   } finally {

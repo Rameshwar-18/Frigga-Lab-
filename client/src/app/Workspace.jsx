@@ -4,6 +4,7 @@ import {
   Activity,
   ChevronRight,
   HeartPulse,
+  History,
   LayoutGrid,
   LogOut,
   Menu,
@@ -17,6 +18,7 @@ import './workspace.css'
 const destinations = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { path: '/monitors', label: 'Monitors', icon: Radio },
+  { path: '/incidents', label: 'Incidents', icon: History },
   { path: '/health', label: 'Service health', icon: HeartPulse },
   { path: '/account', label: 'Account settings', icon: Settings2 },
 ]

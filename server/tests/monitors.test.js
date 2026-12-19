@@ -34,7 +34,13 @@ function setup() {
       return Object.assign(row, $set, { revision: row.revision + $inc.revision })
     },
   }
-  const { browser, app } = fixture({ Monitor, targets, Check: { aggregate: async () => [] } })
+  const Incident = { db: { transaction: async (run) => run({}) }, updateOne: async () => ({}) }
+  const { browser, app } = fixture({
+    Monitor,
+    targets,
+    Incident,
+    Check: { aggregate: async () => [] },
+  })
   async function account(name = 'Alex') {
     const client = browser()
     await client

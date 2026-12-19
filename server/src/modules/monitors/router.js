@@ -4,6 +4,8 @@ import { validate } from '../../middleware/validate.js'
 import { monitorChanges, newMonitor } from './lifecycle.js'
 import { timeoutMs } from '../../monitoring/probe.js'
 import { analyze, dailyRates, windows } from '../../monitoring/analytics.js'
+import { recentIncidents } from '../incidents/history.js'
+import { closeIncident } from '../incidents/model.js'
 
 // # Only explicitly editable fields can reach a database write
 const settings = {
@@ -30,7 +32,7 @@ export function displayStatus(monitor, now = Date.now()) {
   return state.status
 }
 
-export function monitorRouter(Monitor, targets, Check) {
+export function monitorRouter(Monitor, targets, Check, Incident) {
   const router = Router()
   const catalog = targets.map(({ id, label }) => ({ id, label }))
   const approved = new Set(catalog.map(({ id }) => id))
@@ -109,9 +111,11 @@ export function monitorRouter(Monitor, targets, Check) {
       .lean()
     if (!range) return res.json({ checks: await query.limit(20) })
     const checks = await query
+    const analytics = analyze(checks, range, req.monitor.intervalSec, now)
     res.json({
       monitor: view(req.monitor),
-      analytics: analyze(checks, range, req.monitor.intervalSec, now),
+      analytics,
+      incidents: await recentIncidents(Incident, req.monitor.id, analytics.start, now),
       checks: checks.slice(0, 20),
     })
   })
@@ -128,11 +132,29 @@ export function monitorRouter(Monitor, targets, Check) {
       return fail(res, 400, 'INVALID_TARGET', 'This endpoint is no longer available.')
     }
     const changes = monitorChanges(current, archive ? {} : req.body, new Date(), archive)
-    const updated = await Monitor.findOneAndUpdate(
-      { ...owned(req), _id: current.id, revision: current.revision },
-      { $set: changes, $inc: { revision: 1 }, $unset: { leaseToken: 1, leaseUntil: 1 } },
-      { returnDocument: 'after', runValidators: true },
-    )
+    const write = (session) =>
+      Monitor.findOneAndUpdate(
+        { ...owned(req), _id: current.id, revision: current.revision },
+        { $set: changes, $inc: { revision: 1 }, $unset: { leaseToken: 1, leaseUntil: 1 } },
+        { returnDocument: 'after', runValidators: true, session },
+      )
+    // # A worker may confirm an outage after we read the monitor. Invalidate
+    // its lease and interrupt any open incident together, even on a retry.
+    const updated =
+      changes.enabled === false
+        ? await Incident.db.transaction(async (session) => {
+            const saved = await write(session)
+            if (saved)
+              await closeIncident(
+                Incident,
+                current.id,
+                new Date(),
+                session,
+                archive ? 'archive' : 'pause',
+              )
+            return saved
+          })
+        : await write()
     if (!updated) return conflict()
     if (archive) return res.status(204).end()
     res.json({ monitor: view(updated) })

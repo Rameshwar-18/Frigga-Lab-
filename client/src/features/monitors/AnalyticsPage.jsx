@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Clock3, RefreshCw, CheckCircle2, CircleX, CircleMinus } from 'lucide-react'
-import { apiRequest, errorMessage } from '../../app/api.js'
+import { useReport } from '../../app/useReport.js'
+import { IncidentList } from '../incidents/IncidentList.jsx'
 import { ResponseChart } from './ResponseChart.jsx'
 import './analytics.css'
 
@@ -34,51 +35,8 @@ export function AnalyticsPage({ onUser }) {
 }
 
 function Report({ id, range, onUser, changeRange }) {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [attempt, retry] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const refresh = () => {
-    setLoading(true)
-    retry((n) => n + 1)
-  }
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    let busy = false
-    async function load() {
-      if (busy || document.hidden) return
-      busy = true
-      try {
-        if (!/^[a-f0-9]{24}$/i.test(id)) {
-          setError('Invalid monitor ID.')
-          return
-        }
-        const report = await apiRequest('monitors/' + id + '/checks?range=' + range, { signal })
-        if (!signal.aborted) {
-          setData(report)
-          setError('')
-        }
-      } catch (err) {
-        if (signal.aborted) return
-        if (err.code === 'SIGN_IN_REQUIRED') onUser(null)
-        if (err.code === 'NOT_FOUND') setData(null)
-        setError(errorMessage(err))
-      } finally {
-        busy = false
-        if (!signal.aborted) setLoading(false)
-      }
-    }
-    load()
-    const timer = setInterval(load, 15000)
-    document.addEventListener('visibilitychange', load)
-    return () => {
-      controller.abort()
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', load)
-    }
-  }, [id, range, onUser, attempt])
-
+  const path = /^[a-f0-9]{24}$/i.test(id) ? 'monitors/' + id + '/checks?range=' + range : null
+  const { data, error, loading, refresh } = useReport(path, onUser)
   if (!data)
     return (
       <section className="monitor-panel list-message">
@@ -161,6 +119,13 @@ function Report({ id, range, onUser, changeRange }) {
           </div>
         </dl>
         <ResponseChart report={a} />
+      </section>
+      <section className="monitor-panel incident-panel">
+        <div className="panel-heading">
+          <h2>Recent incidents</h2>
+          <Link to={'/incidents?monitorId=' + monitor.id}>Full history</Link>
+        </div>
+        <IncidentList incidents={data.incidents} />
       </section>
       <RecentChecks checks={checks} />
     </>

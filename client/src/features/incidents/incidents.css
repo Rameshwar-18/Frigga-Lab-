@@ -1,0 +1,155 @@
+/* # A shared timeline for monitor analytics and the full history. */
+.incident-panel {
+  container-type: inline-size;
+}
+.incident-panel .panel-heading {
+  flex-wrap: wrap;
+}
+.incident-filters,
+.incident-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: 100%;
+}
+.incident-filters select,
+.incident-pages button {
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 9px;
+  color: inherit;
+  padding: 0 0.75rem;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.incident-filters select:first-child {
+  width: 13rem;
+}
+.incident-filters select:last-child {
+  width: 9rem;
+}
+.incident-pages {
+  justify-content: flex-end;
+  padding: 1rem var(--panel-pad);
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.incident-pages button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.incident-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.incident-list li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 1.25rem var(--panel-pad);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.81rem;
+  line-height: 1.55;
+}
+.incident-list li > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.24rem;
+  overflow-wrap: anywhere;
+}
+.incident-list strong,
+.incident-list a {
+  font-size: 0.98rem;
+  font-weight: 750;
+}
+.incident-list strong {
+  color: var(--deep);
+}
+.incident-list a:hover {
+  text-decoration: underline;
+}
+.incident-list .incident-duration {
+  align-items: flex-end;
+  text-align: right;
+}
+.incident-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 20px;
+  padding: 0.24rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.incident-state.open {
+  background: #ffedea;
+  color: #aa392e;
+}
+.incident-state.resolved {
+  background: #def7ea;
+  color: #09674c;
+}
+.incident-state.interrupted {
+  background: #fff2d6;
+  color: #84530c;
+}
+.incident-note {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  margin: 1.1rem 0.25rem;
+  color: var(--muted);
+  max-width: 78ch;
+}
+.incident-page [role='alert'] {
+  margin-bottom: 1rem;
+}
+
+/* # Keep full dates readable in the narrow column beside the sidebar. */
+@container (max-width: 690px) {
+  .incident-list li {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+  .incident-list .incident-info {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.8rem;
+  }
+  .incident-list .incident-duration {
+    align-items: flex-start;
+    text-align: left;
+  }
+  .incident-filters {
+    width: 100%;
+  }
+  .incident-filters select:first-child {
+    flex: 1;
+  }
+}
+@container (max-width: 400px) {
+  .incident-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .incident-filters select:first-child,
+  .incident-filters select:last-child {
+    width: 100%;
+  }
+  .incident-pages {
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+  .incident-pages button {
+    padding: 0 0.4rem;
+  }
+}

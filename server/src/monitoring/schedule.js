@@ -17,9 +17,9 @@ export function completedCheck(job, startedAt, checkedAt, result) {
   const lastSlot = job.lastCheck?.scheduledAt
   const gap = scheduledAt > job.nextCheckAt || (lastSlot && scheduledAt - lastSlot > period)
   const previous = gap ? transition(job.state, 'missed', at).state : job.state
-  const { state } = transition(previous, result.outcome, at)
+  const { state, incident } = transition(previous, result.outcome, at)
   const slots = Math.max(1, Math.floor((at - scheduledAt) / period) + 1)
   const nextCheckAt = new Date(scheduledAt.getTime() + slots * period)
   const lastCheck = { scheduledAt, checkedAt, ...result }
-  return { state, nextCheckAt, lastCheck }
+  return { state, nextCheckAt, lastCheck, incident }
 }

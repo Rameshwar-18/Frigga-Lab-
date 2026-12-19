@@ -3,6 +3,7 @@ import helmet from 'helmet'
 import { notFound, handleError } from './middleware/errors.js'
 import { requireUser, sameOriginWrites, sessions } from './middleware/session.js'
 import { monitorRouter } from './modules/monitors/router.js'
+import { incidentHistory } from './modules/incidents/history.js'
 import { authRouter } from './modules/auth/router.js'
 import { healthRouter } from './modules/health/router.js'
 
@@ -13,6 +14,7 @@ export function createApp({
   accounts,
   Monitor,
   Check,
+  Incident,
   targets = [],
   secret,
   secure = false,
@@ -31,7 +33,7 @@ export function createApp({
     }),
   )
   // # Keep private responses out of caches and session data off health checks
-  const monitorPaths = ['/api/v1/targets', '/api/v1/monitors']
+  const monitorPaths = ['/api/v1/targets', '/api/v1/monitors', '/api/v1/incidents']
   const privatePaths = ['/api/v1/auth', ...monitorPaths]
   app.use(privatePaths, (req, res, next) => {
     res.set('Cache-Control', 'no-store')
@@ -50,7 +52,8 @@ export function createApp({
     app.use('/api/v1/auth', authRouter(accounts.users))
     if (Monitor) {
       app.use(monitorPaths, requireUser(accounts.users))
-      app.use('/api/v1', monitorRouter(Monitor, targets, Check))
+      app.get('/api/v1/incidents', incidentHistory(Monitor, Incident))
+      app.use('/api/v1', monitorRouter(Monitor, targets, Check, Incident))
     }
   } else {
     app.use(privatePaths, (_req, res) => {
@@ -65,7 +68,16 @@ export function createApp({
   if (clientDir) {
     app.use(express.static(clientDir))
     app.get(
-      ['/login', '/register', '/account', '/dashboard', '/monitors', '/monitors/:id', '/health'],
+      [
+        '/login',
+        '/register',
+        '/account',
+        '/dashboard',
+        '/monitors',
+        '/monitors/:id',
+        '/incidents',
+        '/health',
+      ],
       (_req, res) => {
         res.sendFile('index.html', { root: clientDir })
       },

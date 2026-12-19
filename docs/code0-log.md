@@ -1,5 +1,13 @@
 # Code0 development log
 
+## 2026-12-19 — Incident history across chart boundaries
+
+**Task.** Check that a monitor report includes an outage that began before the selected period and continued into it.
+
+**Code0 activity.** Codex compared the staged [history query](../server/src/modules/incidents/history.js) and [database test](../server/integration/incidents.mjs) in Code0's Git Tree in VS Code. The test only covered an outage entirely inside the last hour. A query that filtered by start time alone would also have passed. Code0 Chat reported an expired Claude login, so the review used the diff viewer.
+
+**Independent verification and outcome.** Added MongoDB checks for an ongoing incident crossing the left edge of the chart, a resolved incident overlapping by one millisecond, and recovery exactly at the boundary. The first two retained the full elapsed duration. The query excluded the last incident. All three checks passed in `npm run test:worker`.
+
 ## 2026-12-19 — Uptime analytics
 
 **Task.** Verify that the dashboard and chart calculate the same 24-hour success rate even when the recent checks table shows only the latest 20 results.

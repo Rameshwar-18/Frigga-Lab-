@@ -111,7 +111,7 @@ The catalog accepts up to 50 entries. Use a stable, unique ID of up to 64 lowerc
 - Each GET has a five-second deadline. Latency measures time through response headers. The worker discards the body, never follows redirects and checks resolved addresses before connecting. Only the two built-in development URLs may use HTTP on loopback.
 - A 2xx response sets **Up**. The first failure sets **Suspect**, two consecutive failures set **Down**, and one success restores **Up**. Failures include non-2xx responses, timeouts and DNS or TLS errors. A missed observation breaks an unconfirmed failure streak. **Unknown** means the worker could not evaluate a target. **Stale** means there is no fresh observation after two intervals plus five seconds.
 - A transaction saves the check and advances the schedule together. A unique index allows one saved result per monitor and scheduled time. A crash can still cause a repeated network request. Pausing, editing or archiving cancels outstanding writes for the old configuration.
-- The dashboard and monitor list refresh results every 15 seconds while visible. MongoDB expires raw check records after seven days. The monitor keeps a separate latest result for display. Saved incident timelines and email alerts are planned.
+- The dashboard and monitor list refresh results every 15 seconds while visible. MongoDB expires raw check records after seven days. The monitor keeps a separate latest result for display. Incident history is stored separately. Email alerts are planned.
 
 ### Uptime analytics and response times
 
@@ -132,12 +132,13 @@ These routes require a signed-in session. Prefix paths with `/api/v1` and send `
 | GET /monitors | List this account's unarchived monitors, newest first, with `success24h` as a percentage or null |
 | GET /monitors/:id | Return one owned monitor and its revision in the ETag header |
 | GET /monitors/:id/checks | Return the last 20 checks, newest first, with scheduled and completion times, outcome, HTTP status, latency and error code |
-| GET /monitors/:id/checks?range=24h | Return the monitor, full-window analytics and up to 20 recent checks. Accepts `1h`, `24h` or `7d`. Other ranges return 400. |
+| GET /monitors/:id/checks?range=24h | Return the monitor, full-window analytics, up to three recent incidents overlapping the window and up to 20 recent checks. Accepts `1h`, `24h` or `7d`. Other ranges return 400. |
+| GET /incidents | List owned incidents, newest first, including archived monitors. Optional filters are `state` (open, resolved or interrupted), `monitorId` and `page` (starts at 1). Returns 20 entries per page and `hasMore`. |
 | POST /monitors | Create a monitor with `name` (1–80 characters), `targetId` and numeric `intervalSec` (60 or 300) |
 | PATCH /monitors/:id | Change `name`, `intervalSec` or `enabled`. The endpoint remains fixed. |
 | DELETE /monitors/:id | Archive the monitor, clear its next check and return 204 |
 
-The dashboard sends the last revision in `If-Match` on PATCH and DELETE, for example `If-Match: "0"`. Stale writes return 412. Duplicate endpoints return 409. Missing, archived and other users' records return the same 404. The [monitor tests](server/tests/monitors.test.js) exercise the API with two independent sessions and an in-memory model.
+The dashboard sends the last revision in `If-Match` on PATCH and DELETE, for example `If-Match: "0"`. Stale writes return 412. Duplicate endpoints return 409. On monitor detail and edit routes, missing, archived and other users' records return the same 404. The [monitor tests](server/tests/monitors.test.js) exercise the API with two independent sessions and an in-memory model.
 
 ## Repository layout
 
@@ -146,6 +147,7 @@ client/
   src/app/               Routing, responsive navigation, shared API client and styles
   src/features/auth/     Registration, login and account forms
   src/features/monitors/ Private monitor dashboard, forms and filters
+  src/features/incidents/ Downtime history, filters and shared incident timeline
   src/features/health/   API connection check
   public/                Static assets
 server/
@@ -157,6 +159,7 @@ server/
   src/middleware/        Session checks, JSON errors and unknown routes
   src/modules/auth/      Account storage, request validation and session routes
   src/modules/monitors/  Monitor model, owner-scoped routes and schedule changes
+  src/modules/incidents/ Incident storage, transition writes and history queries
   src/modules/health/    Liveness and database readiness endpoints
   src/monitoring/        HTTP checks, scheduling, database claims and state changes
   tests/                 API, probe, worker and incident tests
@@ -164,9 +167,17 @@ server/
 docs/                    Build plan and development log
 ~~~
 
-## Incident rules
+## Incident detection and downtime history
 
-The first server module handles incident transitions independently of the scheduler, database and dashboard. A second consecutive failure confirms an outage. A missing observation breaks an unconfirmed streak but leaves an existing incident open. A pause interrupts an incident without reporting recovery.
+Open [Incidents](http://localhost:5173/incidents) to filter by monitor and status. Each monitor report also shows its three latest incidents overlapping the selected period. **Full history** opens all dates for that monitor. The page refreshes every 15 seconds while visible.
+
+- **Open** starts at the first failed check. The second consecutive failure confirms the outage and supplies the displayed HTTP status or error category. A missed observation breaks an unconfirmed streak and leaves a confirmed incident open.
+- **Resolved** means a successful check confirmed recovery. A failure at 10:00, another at 10:01 and a success at 10:04 produce one four-minute incident.
+- **Interrupted** means the user paused or archived the monitor before a recovery was observed. Resuming starts a fresh streak.
+
+Durations cover the full interval from first failure to recovery, interruption or the latest refresh. They include gaps in observation and are estimates. The worker saves the check, monitor state and incident change in one MongoDB transaction. A partial unique index allows only one open incident per monitor. History survives the seven-day expiry of raw checks and starts with new detections after this version is installed. Older outages are not reconstructed.
+
+Run `npm run test:worker` to exercise the [database and API tests](server/integration/incidents.mjs) against disposable local MongoDB.
 
 To run only the incident tests, use the following command from the repository root.
 
@@ -178,7 +189,7 @@ node --test server/tests/incident.test.mjs
 
 Five examples from Code0's Git Tree in VS Code are summarized below. The [development log](docs/code0-log.md) records the checks and outcomes.
 
-- **Incident transitions.** Comparing the tests to the paused branch revealed missing coverage for a late failure. Added tests for late results and repeated pauses.
+- **Incident transitions and history.** Comparing the tests with the pause rules and history query revealed missing coverage for late failures and incidents spanning the start of a chart. Added tests for both, including recovery exactly at the boundary.
 - **Account sessions.** Comparing the middleware and database writes identified a profile update that could still go through after another device changed the password. A regression test verifies the old name stays intact.
 - **Monitor management.** Compared ownership filters with the unique index. Two-account tests confirmed private access and showed that pausing reserves an endpoint while archiving releases it.
 - **Uptime analytics.** Compared the daily aggregation with the database test. Added coverage for more than 20 checks so the recent history limit cannot silently change the reported success rate.
